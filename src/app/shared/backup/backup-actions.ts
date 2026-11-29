@@ -72,7 +72,8 @@ import type { RestoreDialog, RestoreDialogData } from './restore-dialog';
       <span
         aria-hidden="true"
         data-testid="download-tip"
-        class="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-72 -translate-x-1/2
+        class="pointer-events-none absolute top-full right-0 left-auto z-50 mt-1 w-max max-w-72 translate-x-0
+          whitespace-normal sm:right-auto sm:left-1/2 sm:-translate-x-1/2
           rounded-md bg-(--mat-sys-inverse-surface) px-2 py-1 text-xs leading-snug shadow
           text-(--mat-sys-inverse-on-surface) opacity-0 transition-opacity duration-150
           group-hover:opacity-100 group-focus-within:opacity-100"
@@ -91,7 +92,8 @@ import type { RestoreDialog, RestoreDialogData } from './restore-dialog';
       <span
         aria-hidden="true"
         data-testid="upload-tip"
-        class="pointer-events-none absolute top-full left-1/2 z-50 mt-1 w-max max-w-72 -translate-x-1/2
+        class="pointer-events-none absolute top-full right-0 left-auto z-50 mt-1 w-max max-w-72 translate-x-0
+          whitespace-normal sm:right-auto sm:left-1/2 sm:-translate-x-1/2
           rounded-md bg-(--mat-sys-inverse-surface) px-2 py-1 text-xs leading-snug shadow
           text-(--mat-sys-inverse-on-surface) opacity-0 transition-opacity duration-150
           group-hover:opacity-100 group-focus-within:opacity-100"
