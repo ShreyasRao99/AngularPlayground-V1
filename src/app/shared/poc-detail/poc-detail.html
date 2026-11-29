@@ -111,7 +111,7 @@
     <section class="flex flex-col gap-3">
       <h2 class="m-0 text-sm font-semibold">Steps</h2>
       <ol class="m-0 flex list-decimal flex-col gap-3 pl-5">
-        @for (step of poc.steps; track step.title) {
+        @for (step of poc.steps; track step.title; let i = $index) {
           <li>
             <p class="m-0 font-medium">{{ step.title }}</p>
             <p
@@ -119,9 +119,18 @@
             >
               {{ step.task }}
             </p>
-            <p class="mt-1 mb-0 text-xs text-(--mat-sys-primary)">
-              <mat-icon class="mr-1 align-middle text-sm">school</mat-icon>{{ step.learn }}
-            </p>
+            @if (stepQuestion(i); as question) {
+              <a
+                class="mt-1 mb-0 text-xs text-(--mat-sys-primary) no-underline hover:underline focus-visible:outline-2 focus-visible:outline-(--mat-sys-primary)"
+                [routerLink]="questionLink(question)"
+              >
+                <mat-icon class="mr-1 align-middle text-sm">school</mat-icon>{{ step.learn }}
+              </a>
+            } @else {
+              <p class="mt-1 mb-0 text-xs text-(--mat-sys-primary)">
+                <mat-icon class="mr-1 align-middle text-sm">school</mat-icon>{{ step.learn }}
+              </p>
+            }
           </li>
         }
       </ol>
@@ -148,12 +157,12 @@
     </section>
 
     @if (coveredQuestions().length) {
-      <section class="flex flex-col gap-2">
+      <section class="flex flex-col gap-2" data-testid="covered-questions">
         <h2 class="m-0 text-sm font-semibold">Questions this covers</h2>
         <div class="flex flex-wrap gap-2">
           @for (question of coveredQuestions(); track question.id) {
             <a
-              class="rounded-full bg-(--mat-sys-surface-container-highest) px-2 py-0.5 text-xs font-medium text-(--mat-sys-on-surface-variant) no-underline hover:text-(--mat-sys-primary)"
+              class="rounded-full bg-(--mat-sys-surface-container-highest) px-2 py-0.5 text-xs font-medium text-(--mat-sys-primary) no-underline hover:underline focus-visible:outline-2 focus-visible:outline-(--mat-sys-primary)"
               [routerLink]="questionLink(question)"
               >{{ label(question.category) }} &middot; {{ question.question }}</a
             >

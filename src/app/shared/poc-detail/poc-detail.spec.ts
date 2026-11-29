@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { POCS } from '../../poc/pocs';
+import { POC_STEP_QUESTIONS } from '../../poc/poc-step-questions';
+import { QuestionStore } from '../question-store';
 import { PocDetail } from './poc-detail';
 
 async function createDetail(pocId: string) {
@@ -54,10 +56,22 @@ describe('PocDetail', () => {
 
   it('should render the prompt and steps on the page itself', async () => {
     const fixture = await createDetail(POCS[0].id);
+    const stepLinks = Array.from(root(fixture).querySelectorAll('ol li a'));
+    const questions = TestBed.inject(QuestionStore).questionData();
 
     expect(root(fixture).querySelector('mat-expansion-panel')).toBeNull();
     expect(root(fixture).querySelector('ol')?.children.length).toBe(POCS[0].steps.length);
     expect(root(fixture).textContent).toContain('PokéAPI');
+    expect(stepLinks.length).toBe(POCS[0].steps.length);
+    for (const link of stepLinks) {
+      const href = link.getAttribute('href');
+      expect(questions.some((question) => href === `/${question.category}/${question.id}`)).toBe(
+        true,
+      );
+    }
+    for (const poc of POCS) {
+      expect(POC_STEP_QUESTIONS[poc.id]?.length).toBe(poc.steps.length);
+    }
   });
 
   it('should link back to the poc index', async () => {
@@ -69,13 +83,19 @@ describe('PocDetail', () => {
   it('should link every covered question to that question page', async () => {
     const poc = POCS.find((item) => item.covers.length > 0)!;
     const fixture = await createDetail(poc.id);
-    const links = hrefs(fixture);
+    const links = Array.from(
+      root(fixture).querySelectorAll('[data-testid="covered-questions"] a'),
+    ).map((link) => link.getAttribute('href'));
+    const questions = TestBed.inject(QuestionStore).questionData();
+    const expected = poc.covers.map((id) => {
+      const question = questions.find((item) => item.id === id)!;
+      return `/${question.category}/${id}`;
+    });
 
-    // one link per covered question, pointing at the question's own route
-    expect(links.filter((href) => /^\/[a-z]+\/[a-z]+-\d+$/.test(href ?? '')).length).toBe(
-      poc.covers.length,
-    );
-    expect(links).toContain(`/${poc.covers[0].split('-')[0]}/${poc.covers[0]}`);
+    for (const href of expected) {
+      expect(links).toContain(href);
+    }
+    expect(links.filter((href) => expected.includes(href ?? '')).length).toBe(poc.covers.length);
   });
 
   it('should walk to the previous and next proof of concept', async () => {

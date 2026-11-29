@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { Category, Question } from '../../../types/questions-type';
 import { Poc } from '../../../types/poc-type';
 import { POCS } from '../../poc/pocs';
+import { POC_STEP_QUESTIONS } from '../../poc/poc-step-questions';
 import { categoryLabel } from '../categories';
 import { NavTarget, QuestionNav } from '../question-nav/question-nav';
 import { PocDuration } from '../poc-duration/poc-duration';
@@ -92,6 +93,11 @@ export class PocDetail {
 
   protected questionLink(question: Question): string[] {
     return ['/', question.category, question.id];
+  }
+
+  protected stepQuestion(index: number): Question | undefined {
+    const id = POC_STEP_QUESTIONS[this.pocId()]?.[index];
+    return id ? this.coveredQuestions().find((question) => question.id === id) : undefined;
   }
 
   protected toggleCompleted(): void {
