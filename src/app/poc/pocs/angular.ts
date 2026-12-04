@@ -533,112 +533,69 @@ export class TodoStore {
   {
     id: 'angular-filter-store',
     category: 'angular',
-    title: 'Two unrelated components that must stay in sync',
-    summary: 'A sidebar filter and a results list with no parent to talk to.',
+    title: 'Sharing state between unrelated components',
+    summary: 'Use an Angular service to keep a filter sidebar and results table in sync.',
     durationMinutes: 60,
     prompt:
-      'Build a filter sidebar and a results table that know nothing about each other, yet must always agree. If one of them can be deleted without breaking the app, the design is wrong.',
+      'Build a Pokémon listing page with two independent components: a filter sidebar and a results table. The sidebar allows users to select a Pokémon type, while the table displays Pokémon matching that type. Both components must stay in sync without communicating directly through @Input or @Output. Use an Angular service as the single source of truth.',
+
     endpoints: [
-      { path: '/pokemon?limit=&offset=', note: 'The filtered list request' },
-      { path: '/type/{type}', note: 'Returns Pokémon associated with the selected type' },
+      { path: '/pokemon?limit=&offset=', note: 'Fetch all Pokémon with pagination.' },
+      { path: '/type/{type}', note: 'Fetch Pokémon belonging to a selected type.' },
     ],
+
     steps: [
       {
-        title: 'Find the shared owner',
-        task: 'Before writing code, list what both components need: the filter state, the total count, the loading flag, the results. That list is the service. Write its public surface first, then implement each component against it.',
-        learn: 'What is dependency injection',
+        title: 'Create the shared service',
+        task: 'Create a DexFilterStore service. It should contain a writable signal representing the selected Pokémon type. Start with type: all. Both components must inject this service instead of maintaining their own copies of the selected type.',
+        learn: 'Angular dependency injection and providedIn: root',
       },
       {
-        title: 'One source of truth, provided once',
-        task: "Make the filter a single writable signal inside a providedIn: 'root' service, and have both components inject it. Neither component passes anything to the other, and neither calls the API. Move the sidebar and the table to different routes - they still agree.",
-        learn: 'Sharing state between sibling components',
+        title: 'Connect the filter sidebar',
+        task: 'Build a sidebar displaying Pokémon types. When a user selects a type, update the selected type signal in the service. The sidebar must not communicate directly with the results table.',
+        learn: 'Writing to shared signals from components',
       },
       {
-        title: 'Decide where the request belongs',
-        task: 'Put the HTTP call in the service, keyed off the filter, so neither component duplicates it. Use a cache or shareReplay so switching between two components does not refetch what is already loaded.',
-        learn: 'Where side effects live in an Angular app',
+        title: 'Connect the results table',
+        task: 'The results table should read the selected type from the service and display the corresponding Pokémon. When the selected type changes, fetch the appropriate data. For type: all, use the /pokemon endpoint. For other types, use /type/{type}.',
+        learn: 'Reading shared signals and reacting to state changes',
       },
       {
-        title: 'Model loading and error per state',
-        task: 'Represent request state as a discriminated union (idle / loading / loaded / error) and expose it to both components. Derive loading, error and total from that state so they cannot contradict one another. Verify that a failed request does not terminate the filter stream: changing the filter afterwards should issue a new request.',
-        learn: 'Representing UI state explicitly',
+        title: 'Handle loading and errors',
+        task: 'Expose loading, results and error state through the service. Display a loading indicator while fetching data and an error message if the request fails. Selecting another type after an error should trigger a new request successfully.',
+        learn: 'RxJS switchMap, catchError and request state management',
       },
     ],
+
     stretch: [
-      'Sync the filter into the URL query params so the view is shareable and survives a reload.',
-      'Persist the filter per user in the service and restore it on login.',
-      'Add a second consumer (a footer summary) that reads the same service.',
-      'Broadcast filter changes across browser tabs with BroadcastChannel.',
+      'Add pagination. Changing the selected type should reset the current page to the first page.',
+      'Use the URL query parameters to preserve the selected type after refreshing the page.',
+      'Add a footer component displaying the total number of Pokémon matching the selected type.',
+      'Prevent unnecessary API requests when switching back to a previously selected type.',
     ],
-    starter: `interface PokemonList {
-  count: number;
-  results: { name: string; url: string }[];
-}
 
-interface PokemonTypeResponse {
-  pokemon: { pokemon: { name: string; url: string } }[];
-}
-
-function normalizePokemonResults(
-  response: PokemonList | PokemonTypeResponse,
-  filter: DexFilter,
-): PokemonList {
-  if ('results' in response) return response;
-
-  const allMatches = response.pokemon.map(({ pokemon }) => pokemon);
-  const results = allMatches.slice(filter.offset, filter.offset + filter.limit);
-  return { count: allMatches.length, results };
-}
-
-@Injectable({ providedIn: 'root' })
+    starter: `@Injectable({ providedIn: 'root' })
 export class DexFilterStore {
-  private readonly api = inject(HttpClient);
+  // Store the currently selected type.
+  // Initially, no type filter is applied.
 
-  // one writable signal is the only state anyone is allowed to change
-  readonly filter = signal<DexFilter>({ type: 'all', limit: 20, offset: 0 });
+  // Store the Pokémon results.
 
-  private readonly request$ = toObservable(this.filter);
+  // Store loading and error state.
 
-  readonly results = toSignal(
-    this.request$.pipe(
-      switchMap((filter) => {
-        const url = filter.type === 'all'
-          ? '/pokemon'
-          : \`/type/\${encodeURIComponent(filter.type)}\`;
+  // Provide a method to update the selected type.
 
-        return this.api.get<PokemonList | PokemonTypeResponse>(url, {
-          params: { limit: filter.type === 'all' ? filter.limit : 10000,
-                    offset: filter.type === 'all' ? filter.offset : 0 },
-        }).pipe(
-          map((response) => normalizePokemonResults(response, filter)),
-          map((data) => ({ status: 'loaded' as const, data })),
-          startWith({ status: 'loading' as const, data: null }),
-          catchError((error) => of({ status: 'error' as const, data: null, error })),
-        );
-      }),
-    ),
-    { initialValue: { status: 'loading' as const, data: null } },
-  );
-
-  readonly loading = computed(() => this.results().status === 'loading');
-  readonly error = computed(() => {
-    const state = this.results();
-    return state.status === 'error' ? state.error : null;
-  });
-  readonly total = computed(() => {
-    const state = this.results();
-    return state.status === 'loaded' ? state.data.count : 0;
-  });
-
-  setType(type: string): void {
-    // reset the page when the result set changes, in one place
-    this.filter.update((filter) => ({ ...filter, type, offset: 0 }));
-  }
+  // Handle API requests here.
 }
 
-// sidebar.component.ts          -> injects the store, writes via setType()
-// results-table.component.ts     -> injects the store, reads total()/results()
-// They share state and neither knows the other exists.`,
+// FilterSidebarComponent
+// - Displays available Pokémon types.
+// - Updates the selected type through the service.
+
+// ResultsTableComponent
+// - Reads the selected type through the service.
+// - Displays matching Pokémon.
+// - Displays loading and error states.`,
     covers: ['angular-8', 'angular-4', 'angular-2'],
   },
   {
@@ -872,82 +829,56 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) =>
   {
     id: 'angular-directive-pipe',
     category: 'angular',
-    title: 'Type badge directive and a colour pipe',
-    summary: 'Behaviour without a template, and a pure function in a pipe.',
-    durationMinutes: 60,
+    title: 'Highlight directive and a weight pipe',
+    summary: 'Add behaviour to an element and transform values for display.',
+    durationMinutes: 30,
     prompt:
-      'Every Pokémon card needs a coloured, clickable type badge. Build it as an attribute directive for the behaviour and a pipe for the colour, so both pieces are independently testable.',
-    endpoints: [
-      { path: '/type/{type}', note: 'Drives the colour token per badge' },
-      { path: '/pokemon/{name}', note: 'types[] is the directive input' },
-    ],
+      'Highlight a Pokémon card when the user hovers over it using a custom attribute directive. Also, create a pipe that converts Pokémon weight from hectograms to kilograms.',
+    endpoints: [{ path: '/pokemon/{name}', note: 'Provides the Pokémon weight' }],
     steps: [
       {
-        title: 'Attribute directive with host bindings',
-        task: "Create [appTypeBadge] that reads input.required<string>() for the type and applies host classes, a CSS custom property and a title attribute via host: { '[class.badge]': 'true', '[style.--type-color]': 'color()', '[attr.title]': 'label()' }. Note that host bindings write to the DOM outside Angular's template, which is why the directive needs no component.",
-        learn: 'What is an Angular directive',
+        title: 'Create an attribute directive',
+        task: 'Create a directive called appHighlight. When the user hovers over an element, change its background colour to light yellow. When the mouse leaves, restore its original background colour. Apply it to a Pokémon card.',
+        learn: 'What is an attribute directive and how does it modify an existing element?',
       },
       {
-        title: 'Events and host listeners',
-        task: 'Add output() favourite and emit the current type from a host click handler. Make the host keyboard-operable (for example, add role="button", tabindex="0", and handle Enter/Space) only if the badge truly performs an action; otherwise keep it a non-interactive label. A directive adds behavior to existing markup without owning a template.',
-        learn: 'Directives that add behaviour to existing markup',
+        title: 'Create a custom pipe',
+        task: 'Create a pokemonWeight pipe that accepts weight in hectograms and converts it into kilograms. For example, 69 should display as 6.9 kg. Use the pipe in the Pokémon details template.',
+        learn: 'What is a pipe and how do you create a custom pipe?',
       },
       {
-        title: 'Pure pipe, impure pipe',
-        task: 'Write a pokemonWeight pipe that takes the Pokémon weight (PokéAPI weight is in hectograms) and returns a formatted value in kilograms. Confirm it runs once per input and again only when the input changes. Then force impure: true and watch it re-run on every single change detection, which is why impure is the exception, not the default.',
-        learn: 'What is a pipe and the difference between pure and impure',
+        title: 'Understand pure pipes',
+        task: 'Understand why pipes are pure by default and when Angular executes them again. Briefly explain what an impure pipe does and why it should generally be avoided.',
+        learn: 'Difference between pure and impure pipes.',
       },
       {
-        title: 'Where the boundary is',
-        task: 'Give a one-sentence answer for each: component owns a template, directive does not, pipe transforms a value for the template. Then move the badge into a component and show which parts you duplicated - that duplication is the signal you chose the wrong tool.',
-        learn: 'Choosing between component, directive and pipe',
+        title: 'Choose the right tool',
+        task: 'Explain the difference between a component, attribute directive and pipe. Identify why the hover behaviour belongs in a directive and weight conversion belongs in a pipe.',
+        learn: 'When to use a component, directive or pipe.',
       },
     ],
     stretch: [
-      'Turn the badge into a structural directive *appHasType so you can filter a list in the template.',
-      'Use signal inputs on the directive so it works with OnPush parents.',
-      'Write a test that asserts the host class and the custom property are set.',
-      "Add host: { class: 'is-legacy' } only when the API shape changes, to show the escape hatch.",
+      'Allow the highlight colour to be passed as an input to the directive.',
+      'Add a border to the card when hovered instead of changing its background.',
+      'Allow the weight pipe to accept a different output unit.',
+      'Write a unit test for the directive and pipe.',
     ],
-    starter: `@Directive({
-  selector: '[appTypeBadge]',
-  host: {
-    class: 'badge',
-    '[style.--type-color]': 'color()',
-    '[attr.title]': 'label()',
-    '[attr.role]': '"button"',
-    '[attr.tabindex]': '0',
-    '(click)': 'favourite.emit(type())',
-    '(keydown.enter)': 'favourite.emit(type())',
-    '(keydown.space)': '$event.preventDefault(); favourite.emit(type())',
-  },
+    starter: `// Attribute directive
+@Directive({
+  selector: '[appHighlight]',
 })
-export class TypeBadge {
-  readonly type = input.required<string>();
-  readonly favourite = output<string>();
-
-  protected label(): string {
-    return \`\${this.type()} type\`;
-  }
-
-  protected color(): string {
-    return \`var(--type-\${this.type()}, var(--accent))\`;
-  }
+export class Highlight {
+  // Implement hover behaviour here
 }
 
-@Pipe({ name: 'pokemonWeight' }) // pure by default
+// Custom pipe
+@Pipe({
+  name: 'pokemonWeight',
+})
 export class PokemonWeight implements PipeTransform {
-  transform(hectograms: number | null, unit = 'kg'): string {
-    if (hectograms == null) return 'unknown';
-    return \`\${(hectograms / 10).toFixed(1)} \${unit}\`;
-  }
-}
-
-@Pipe({ name: 'pokemonWeightEager', pure: false }) // runs on every CD cycle
-export class PokemonWeightEager implements PipeTransform {
-  transform(hectograms: number | null): string {
-    console.count('impure pipe'); // watch this climb
-    return \`\${hectograms ?? 0} hg\`;
+  transform(weight: number): string {
+    // Convert hectograms to kilograms
+    return '';
   }
 }`,
     covers: ['angular-3', 'angular-35', 'angular-2'],
@@ -1052,6 +983,14 @@ export class BrowsePage {
   }
   // fetch the list once with HttpClient, map it into rows, then clear loading
 }`,
-    covers: ['angular-1', 'angular-5', 'angular-48', 'angular-46', 'css-11', 'html-4', 'performance-16'],
+    covers: [
+      'angular-1',
+      'angular-5',
+      'angular-48',
+      'angular-46',
+      'css-11',
+      'html-4',
+      'performance-16',
+    ],
   },
 ];
