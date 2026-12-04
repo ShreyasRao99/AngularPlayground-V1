@@ -799,75 +799,28 @@ export class TodoStore {
       todos.map((todo) => (todo.id === id ? { ...todo, done: !todo.done } : todo)),
     );
   }
-}`,covers:[`angular-1`,`angular-2`,`angular-16`,`signals-3`,`signals-1`]},{id:`angular-filter-store`,category:`angular`,title:`Two unrelated components that must stay in sync`,summary:`A sidebar filter and a results list with no parent to talk to.`,durationMinutes:60,prompt:`Build a filter sidebar and a results table that know nothing about each other, yet must always agree. If one of them can be deleted without breaking the app, the design is wrong.`,endpoints:[{path:`/pokemon?limit=&offset=`,note:`The filtered list request`},{path:`/type/{type}`,note:`Returns Pokémon associated with the selected type`}],steps:[{title:`Find the shared owner`,task:`Before writing code, list what both components need: the filter state, the total count, the loading flag, the results. That list is the service. Write its public surface first, then implement each component against it.`,learn:`What is dependency injection`},{title:`One source of truth, provided once`,task:`Make the filter a single writable signal inside a providedIn: 'root' service, and have both components inject it. Neither component passes anything to the other, and neither calls the API. Move the sidebar and the table to different routes - they still agree.`,learn:`Sharing state between sibling components`},{title:`Decide where the request belongs`,task:`Put the HTTP call in the service, keyed off the filter, so neither component duplicates it. Use a cache or shareReplay so switching between two components does not refetch what is already loaded.`,learn:`Where side effects live in an Angular app`},{title:`Model loading and error per state`,task:`Represent request state as a discriminated union (idle / loading / loaded / error) and expose it to both components. Derive loading, error and total from that state so they cannot contradict one another. Verify that a failed request does not terminate the filter stream: changing the filter afterwards should issue a new request.`,learn:`Representing UI state explicitly`}],stretch:[`Sync the filter into the URL query params so the view is shareable and survives a reload.`,`Persist the filter per user in the service and restore it on login.`,`Add a second consumer (a footer summary) that reads the same service.`,`Broadcast filter changes across browser tabs with BroadcastChannel.`],starter:`interface PokemonList {
-  count: number;
-  results: { name: string; url: string }[];
-}
-
-interface PokemonTypeResponse {
-  pokemon: { pokemon: { name: string; url: string } }[];
-}
-
-function normalizePokemonResults(
-  response: PokemonList | PokemonTypeResponse,
-  filter: DexFilter,
-): PokemonList {
-  if ('results' in response) return response;
-
-  const allMatches = response.pokemon.map(({ pokemon }) => pokemon);
-  const results = allMatches.slice(filter.offset, filter.offset + filter.limit);
-  return { count: allMatches.length, results };
-}
-
-@Injectable({ providedIn: 'root' })
+}`,covers:[`angular-1`,`angular-2`,`angular-16`,`signals-3`,`signals-1`]},{id:`angular-filter-store`,category:`angular`,title:`Sharing state between unrelated components`,summary:`Use an Angular service to keep a filter sidebar and results table in sync.`,durationMinutes:60,prompt:`Build a Pokémon listing page with two independent components: a filter sidebar and a results table. The sidebar allows users to select a Pokémon type, while the table displays Pokémon matching that type. Both components must stay in sync without communicating directly through @Input or @Output. Use an Angular service as the single source of truth.`,endpoints:[{path:`/pokemon?limit=&offset=`,note:`Fetch all Pokémon with pagination.`},{path:`/type/{type}`,note:`Fetch Pokémon belonging to a selected type.`}],steps:[{title:`Create the shared service`,task:`Create a DexFilterStore service. It should contain a writable signal representing the selected Pokémon type. Start with type: all. Both components must inject this service instead of maintaining their own copies of the selected type.`,learn:`Angular dependency injection and providedIn: root`},{title:`Connect the filter sidebar`,task:`Build a sidebar displaying Pokémon types. When a user selects a type, update the selected type signal in the service. The sidebar must not communicate directly with the results table.`,learn:`Writing to shared signals from components`},{title:`Connect the results table`,task:`The results table should read the selected type from the service and display the corresponding Pokémon. When the selected type changes, fetch the appropriate data. For type: all, use the /pokemon endpoint. For other types, use /type/{type}.`,learn:`Reading shared signals and reacting to state changes`},{title:`Handle loading and errors`,task:`Expose loading, results and error state through the service. Display a loading indicator while fetching data and an error message if the request fails. Selecting another type after an error should trigger a new request successfully.`,learn:`RxJS switchMap, catchError and request state management`}],stretch:[`Add pagination. Changing the selected type should reset the current page to the first page.`,`Use the URL query parameters to preserve the selected type after refreshing the page.`,`Add a footer component displaying the total number of Pokémon matching the selected type.`,`Prevent unnecessary API requests when switching back to a previously selected type.`],starter:`@Injectable({ providedIn: 'root' })
 export class DexFilterStore {
-  private readonly api = inject(HttpClient);
+  // Store the currently selected type.
+  // Initially, no type filter is applied.
 
-  // one writable signal is the only state anyone is allowed to change
-  readonly filter = signal<DexFilter>({ type: 'all', limit: 20, offset: 0 });
+  // Store the Pok\xE9mon results.
 
-  private readonly request$ = toObservable(this.filter);
+  // Store loading and error state.
 
-  readonly results = toSignal(
-    this.request$.pipe(
-      switchMap((filter) => {
-        const url = filter.type === 'all'
-          ? '/pokemon'
-          : \`/type/\${encodeURIComponent(filter.type)}\`;
+  // Provide a method to update the selected type.
 
-        return this.api.get<PokemonList | PokemonTypeResponse>(url, {
-          params: { limit: filter.type === 'all' ? filter.limit : 10000,
-                    offset: filter.type === 'all' ? filter.offset : 0 },
-        }).pipe(
-          map((response) => normalizePokemonResults(response, filter)),
-          map((data) => ({ status: 'loaded' as const, data })),
-          startWith({ status: 'loading' as const, data: null }),
-          catchError((error) => of({ status: 'error' as const, data: null, error })),
-        );
-      }),
-    ),
-    { initialValue: { status: 'loading' as const, data: null } },
-  );
-
-  readonly loading = computed(() => this.results().status === 'loading');
-  readonly error = computed(() => {
-    const state = this.results();
-    return state.status === 'error' ? state.error : null;
-  });
-  readonly total = computed(() => {
-    const state = this.results();
-    return state.status === 'loaded' ? state.data.count : 0;
-  });
-
-  setType(type: string): void {
-    // reset the page when the result set changes, in one place
-    this.filter.update((filter) => ({ ...filter, type, offset: 0 }));
-  }
+  // Handle API requests here.
 }
 
-// sidebar.component.ts          -> injects the store, writes via setType()
-// results-table.component.ts     -> injects the store, reads total()/results()
-// They share state and neither knows the other exists.`,covers:[`angular-8`,`angular-4`,`angular-2`]},{id:`angular-runtime-forms`,category:`angular`,title:`Generate the filter form from a JSON schema`,summary:`Forms built at runtime, shared across a stepper, plus an async validator.`,durationMinutes:90,prompt:`A mock backend endpoint returns a JSON schema and the app builds the filter form from it. PokéAPI does not provide form schemas, so use a local fixture or mock endpoint for this part. Then add a "name already taken" check that runs while the user types.`,endpoints:[{path:`/pokemon/{name}`,note:`Returns 404 for an unknown name - use it for the async validator`},{path:`/api/filter-schema`,note:`Mock/local backend endpoint; PokéAPI does not provide a form schema`}],steps:[{title:`Schema to FormGroup`,task:`Define a schema type (string, number, boolean, enum, plus required/min/max/options), fetch it, and build the FormGroup in a loop with addControl. Show the control count matching the schema length, and add a control at runtime with addControl and remove one with removeControl.`,learn:`Forms generated at runtime from a JSON schema`},{title:`One form across several components`,task:`Pass a FormGroup down a stepper so each step owns a FormGroup of its own, and combine them into one parent with addControl per step. Submit once at the end and read the nested value. Explain what breaks if each step builds its own unrelated group.`,learn:`A stepper form spread across components that behaves as one form`},{title:`Validate while the user types`,task:`Add an async validator for "is that name taken" that calls the Pok\xE9API and returns { taken: true }. Wire it with updateOn: 'change' so it fires as they type, return null when the value is too short to be meaningful. Use timer(250) to debounce the request; Angular unsubscribes the previous async-validator Observable when the control value changes, so the old result cannot win. Do not add switchMap inside a one-value validator unless you have an actual source stream to switch from.`,learn:`Async validation against a backend while typing`},{title:`Show the error, not just the state`,task:`Render the message from errors, keep the pending state visible, and disable submit while status === PENDING. Prove the race is gone by typing fast and confirming the message matches the last value.`,learn:`Presentation of async validation state`}],stretch:[`Reusable input that works with both ngModel and reactive forms (NG_VALUE_ACCESSOR).`,`valueChanges piped through debounceTime before hitting the API, to show why both halves matter.`,`Persist the partially completed form to sessionStorage across a reload.`,`Unit test the schema-to-group builder with a fixture schema.`],starter:`type FieldSchema = {
+// FilterSidebarComponent
+// - Displays available Pok\xE9mon types.
+// - Updates the selected type through the service.
+
+// ResultsTableComponent
+// - Reads the selected type through the service.
+// - Displays matching Pok\xE9mon.
+// - Displays loading and error states.`,covers:[`angular-8`,`angular-4`,`angular-2`]},{id:`angular-runtime-forms`,category:`angular`,title:`Generate the filter form from a JSON schema`,summary:`Forms built at runtime, shared across a stepper, plus an async validator.`,durationMinutes:90,prompt:`A mock backend endpoint returns a JSON schema and the app builds the filter form from it. PokéAPI does not provide form schemas, so use a local fixture or mock endpoint for this part. Then add a "name already taken" check that runs while the user types.`,endpoints:[{path:`/pokemon/{name}`,note:`Returns 404 for an unknown name - use it for the async validator`},{path:`/api/filter-schema`,note:`Mock/local backend endpoint; PokéAPI does not provide a form schema`}],steps:[{title:`Schema to FormGroup`,task:`Define a schema type (string, number, boolean, enum, plus required/min/max/options), fetch it, and build the FormGroup in a loop with addControl. Show the control count matching the schema length, and add a control at runtime with addControl and remove one with removeControl.`,learn:`Forms generated at runtime from a JSON schema`},{title:`One form across several components`,task:`Pass a FormGroup down a stepper so each step owns a FormGroup of its own, and combine them into one parent with addControl per step. Submit once at the end and read the nested value. Explain what breaks if each step builds its own unrelated group.`,learn:`A stepper form spread across components that behaves as one form`},{title:`Validate while the user types`,task:`Add an async validator for "is that name taken" that calls the Pok\xE9API and returns { taken: true }. Wire it with updateOn: 'change' so it fires as they type, return null when the value is too short to be meaningful. Use timer(250) to debounce the request; Angular unsubscribes the previous async-validator Observable when the control value changes, so the old result cannot win. Do not add switchMap inside a one-value validator unless you have an actual source stream to switch from.`,learn:`Async validation against a backend while typing`},{title:`Show the error, not just the state`,task:`Render the message from errors, keep the pending state visible, and disable submit while status === PENDING. Prove the race is gone by typing fast and confirming the message matches the last value.`,learn:`Presentation of async validation state`}],stretch:[`Reusable input that works with both ngModel and reactive forms (NG_VALUE_ACCESSOR).`,`valueChanges piped through debounceTime before hitting the API, to show why both halves matter.`,`Persist the partially completed form to sessionStorage across a reload.`,`Unit test the schema-to-group builder with a fixture schema.`],starter:`type FieldSchema = {
   key: string;
   label: string;
   kind: 'text' | 'number' | 'boolean' | 'select';
@@ -960,45 +913,22 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) =>
 // template
 // @if (auth.isAdmin()) {
 //   <a routerLink="/reports">Reports</a>
-// }`,covers:[`angular-15`,`angular-41`,`angular-14`]},{id:`angular-directive-pipe`,category:`angular`,title:`Type badge directive and a colour pipe`,summary:`Behaviour without a template, and a pure function in a pipe.`,durationMinutes:60,prompt:`Every Pokémon card needs a coloured, clickable type badge. Build it as an attribute directive for the behaviour and a pipe for the colour, so both pieces are independently testable.`,endpoints:[{path:`/type/{type}`,note:`Drives the colour token per badge`},{path:`/pokemon/{name}`,note:`types[] is the directive input`}],steps:[{title:`Attribute directive with host bindings`,task:`Create [appTypeBadge] that reads input.required<string>() for the type and applies host classes, a CSS custom property and a title attribute via host: { '[class.badge]': 'true', '[style.--type-color]': 'color()', '[attr.title]': 'label()' }. Note that host bindings write to the DOM outside Angular's template, which is why the directive needs no component.`,learn:`What is an Angular directive`},{title:`Events and host listeners`,task:`Add output() favourite and emit the current type from a host click handler. Make the host keyboard-operable (for example, add role="button", tabindex="0", and handle Enter/Space) only if the badge truly performs an action; otherwise keep it a non-interactive label. A directive adds behavior to existing markup without owning a template.`,learn:`Directives that add behaviour to existing markup`},{title:`Pure pipe, impure pipe`,task:`Write a pokemonWeight pipe that takes the Pokémon weight (PokéAPI weight is in hectograms) and returns a formatted value in kilograms. Confirm it runs once per input and again only when the input changes. Then force impure: true and watch it re-run on every single change detection, which is why impure is the exception, not the default.`,learn:`What is a pipe and the difference between pure and impure`},{title:`Where the boundary is`,task:`Give a one-sentence answer for each: component owns a template, directive does not, pipe transforms a value for the template. Then move the badge into a component and show which parts you duplicated - that duplication is the signal you chose the wrong tool.`,learn:`Choosing between component, directive and pipe`}],stretch:[`Turn the badge into a structural directive *appHasType so you can filter a list in the template.`,`Use signal inputs on the directive so it works with OnPush parents.`,`Write a test that asserts the host class and the custom property are set.`,`Add host: { class: 'is-legacy' } only when the API shape changes, to show the escape hatch.`],starter:`@Directive({
-  selector: '[appTypeBadge]',
-  host: {
-    class: 'badge',
-    '[style.--type-color]': 'color()',
-    '[attr.title]': 'label()',
-    '[attr.role]': '"button"',
-    '[attr.tabindex]': '0',
-    '(click)': 'favourite.emit(type())',
-    '(keydown.enter)': 'favourite.emit(type())',
-    '(keydown.space)': '$event.preventDefault(); favourite.emit(type())',
-  },
+// }`,covers:[`angular-15`,`angular-41`,`angular-14`]},{id:`angular-directive-pipe`,category:`angular`,title:`Highlight directive and a weight pipe`,summary:`Add behaviour to an element and transform values for display.`,durationMinutes:30,prompt:`Highlight a Pokémon card when the user hovers over it using a custom attribute directive. Also, create a pipe that converts Pokémon weight from hectograms to kilograms.`,endpoints:[{path:`/pokemon/{name}`,note:`Provides the Pokémon weight`}],steps:[{title:`Create an attribute directive`,task:`Create a directive called appHighlight. When the user hovers over an element, change its background colour to light yellow. When the mouse leaves, restore its original background colour. Apply it to a Pokémon card.`,learn:`What is an attribute directive and how does it modify an existing element?`},{title:`Create a custom pipe`,task:`Create a pokemonWeight pipe that accepts weight in hectograms and converts it into kilograms. For example, 69 should display as 6.9 kg. Use the pipe in the Pokémon details template.`,learn:`What is a pipe and how do you create a custom pipe?`},{title:`Understand pure pipes`,task:`Understand why pipes are pure by default and when Angular executes them again. Briefly explain what an impure pipe does and why it should generally be avoided.`,learn:`Difference between pure and impure pipes.`},{title:`Choose the right tool`,task:`Explain the difference between a component, attribute directive and pipe. Identify why the hover behaviour belongs in a directive and weight conversion belongs in a pipe.`,learn:`When to use a component, directive or pipe.`}],stretch:[`Allow the highlight colour to be passed as an input to the directive.`,`Add a border to the card when hovered instead of changing its background.`,`Allow the weight pipe to accept a different output unit.`,`Write a unit test for the directive and pipe.`],starter:`// Attribute directive
+@Directive({
+  selector: '[appHighlight]',
 })
-export class TypeBadge {
-  readonly type = input.required<string>();
-  readonly favourite = output<string>();
-
-  protected label(): string {
-    return \`\${this.type()} type\`;
-  }
-
-  protected color(): string {
-    return \`var(--type-\${this.type()}, var(--accent))\`;
-  }
+export class Highlight {
+  // Implement hover behaviour here
 }
 
-@Pipe({ name: 'pokemonWeight' }) // pure by default
+// Custom pipe
+@Pipe({
+  name: 'pokemonWeight',
+})
 export class PokemonWeight implements PipeTransform {
-  transform(hectograms: number | null, unit = 'kg'): string {
-    if (hectograms == null) return 'unknown';
-    return \`\${(hectograms / 10).toFixed(1)} \${unit}\`;
-  }
-}
-
-@Pipe({ name: 'pokemonWeightEager', pure: false }) // runs on every CD cycle
-export class PokemonWeightEager implements PipeTransform {
-  transform(hectograms: number | null): string {
-    console.count('impure pipe'); // watch this climb
-    return \`\${hectograms ?? 0} hg\`;
+  transform(weight: number): string {
+    // Convert hectograms to kilograms
+    return '';
   }
 }`,covers:[`angular-3`,`angular-35`,`angular-2`]},{id:`angular-browse-page`,category:`angular`,title:`Build a browse homepage from a real interview brief`,summary:`Hero, horizontal rows, keyboard navigation and a detail route - the streaming-homepage take-home, in Angular.`,durationMinutes:180,prompt:`A common front-end take-home is "build a streaming service browse page"; interview reports also ask for image carousels, searchable data tables and product pages with loading, empty and error states. Build that page in Angular from PokéAPI data: a hero, several horizontal discovery rows, focus and hover previews, a lazy detail route, search, and keyboard navigation. Keep a short README of your component boundaries and trade-offs, because the code walkthrough is half the exercise.`,endpoints:[{path:`/pokemon?limit=151&offset=0`,note:`The discovery rows`},{path:`/pokemon/{name}`,note:`Detail data for a selected card`},{path:`/pokemon/{name}/encounters`,note:`A slow section to defer`}],steps:[{title:`Clarify the brief and list the edges`,task:`Timebox ten minutes before coding. Write down what happens with no search results, a failed sprite, a very long name, a keyboard-only user, a slow network, an empty row and a deep link to a detail page. Interviewers grade the edges and the questions you ask as much as the happy path.`,learn:`What interviewers grade in a take-home`},{title:`Break the page into components`,task:`Draw the tree: shell, hero, discovery row, card, detail page. Keep the page as the container that fetches and holds one query signal, and make the row and card presentational with signal inputs and an output for selection. Add a second row using the same component to prove it is reusable, and check that no child reaches into a service directly.`,learn:`Component boundaries, inputs and outputs`},{title:`Build the hero and the horizontal rows`,task:`Use Grid for the page sections and Flexbox inside a card. Give every sprite an aspect-ratio box and explicit dimensions so nothing jumps, use overflow-x: auto with scroll-snap for a row, and add previous/next buttons that scroll by roughly one card width. Truncate long names with a title attribute, and check the layout at 360px and at desktop width.`,learn:`Grid versus Flexbox and responsive layout`},{title:`Search with one source of truth`,task:`Hold the query in a single signal and derive the visible rows with computed(). If a keystroke triggers a request instead, debounce the query, distinctUntilChanged it and switchMap so stale responses cannot land. Never store both the query and a separate filtered copy that can drift; add a test that types, deletes a character and gets the same rows back.`,learn:`Derived state instead of duplicated state`},{title:`Make it usable without a mouse`,task:`Make every card a real button or link so Enter opens the detail route, add visible focus rings, arrow keys to move focus across a row, and aria-labels that say which Pokémon a card opens. Add a skip link to the rows. Tab through the whole page with the mouse unplugged and fix anything you cannot reach.`,learn:`Accessibility in a component-based UI`},{title:`Make it feel finished`,task:`Add a skeleton while the first page loads, an empty state for a search with no matches, and a Retry button when the request fails. Lazy-load sprites, defer the slow encounters section with @defer (on viewport), and route to /browse/:name with loadComponent so a deep link opens the detail directly and an unknown name shows a not-found state.`,learn:`Loading, empty and error states, lazy routes`},{title:`Write the walkthrough notes`,task:`Write a README with what you built, the component boundaries, two trade-offs you accepted and what you would do with another hour. Rehearse explaining why the state lives where it does and how you would change the page for 10,000 cards or a slower API. That explanation is the interview.`,learn:`Defending architectural decisions`}],stretch:[`Add infinite scroll on the last row with an IntersectionObserver sentinel and a stable track key.`,`Add a watchlist persisted to localStorage and synced across tabs with BroadcastChannel.`,`Measure LCP and CLS before and after the image changes, and report the numbers in the README.`],starter:`// browse/browse-page.ts - a small container, presentational children
 @Component({
