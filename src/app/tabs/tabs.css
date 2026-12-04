@@ -1,6 +1,16 @@
 .tabs-scroll {
   padding-inline: 8px;
+}
+
+/*
+ * Material's tab nav hides the overflow and moves the link strip with pagination
+ * arrows. Pagination is disabled in the template, so hand the strip back to the
+ * browser and let it scroll natively — a horizontal swipe now scrolls it, not
+ * just a tap on the chevrons.
+ */
+:host ::ng-deep .mat-mdc-tab-link-container {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
 
@@ -10,12 +20,12 @@
  * up every tab fits and a permanent fade would just dim the last one.
  */
 @media (max-width: 767px) {
-  .tabs-scroll {
+  :host ::ng-deep .mat-mdc-tab-link-container {
     scrollbar-width: none;
     mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   }
 
-  .tabs-scroll::-webkit-scrollbar {
+  :host ::ng-deep .mat-mdc-tab-link-container::-webkit-scrollbar {
     display: none;
   }
 }
