@@ -13,6 +13,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./system-design/system-design').then((c) => c.SystemDesign),
   },
+  {
+    path: 'system-design/:chapterId',
+    loadComponent: () =>
+      import('./system-design/system-design-chapter').then((c) => c.SystemDesignChapterDetail),
+  },
   { path: 'css', loadComponent: () => import('./css/css').then((c) => c.Css) },
   { path: 'angular', loadComponent: () => import('./angular/angular').then((c) => c.Angular) },
   {

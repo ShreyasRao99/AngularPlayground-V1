@@ -1,0 +1,180 @@
+@if (chapter(); as current) {
+  <section class="mx-auto flex max-w-4xl flex-col gap-4 p-4 sm:p-6">
+    <header
+      class="sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-(--mat-sys-outline-variant) bg-(--mat-sys-surface)/90 px-4 pt-4 pb-3 backdrop-blur sm:-mx-6 sm:px-6"
+    >
+      <a
+        class="inline-flex items-center gap-1 self-start text-sm font-medium text-(--mat-sys-primary) no-underline hover:underline"
+        routerLink="/system-design"
+        aria-label="Back to all System Design chapters"
+      >
+        <mat-icon class="size-4.5! text-lg! leading-none!">arrow_back</mat-icon>
+        All System Design chapters
+      </a>
+
+      <div class="flex items-center gap-2">
+        <span
+          class="shrink-0 text-sm tabular-nums whitespace-nowrap text-(--mat-sys-on-surface-variant)"
+          >Chapter {{ position() + 1 }} of {{ total() }}</span
+        >
+        <app-question-badges
+          class="min-w-0 overflow-hidden"
+          [difficulty]="difficulty()"
+          [scenarioBased]="true"
+          [tags]="tags()"
+        />
+
+        <div
+          class="ml-auto flex shrink-0 items-center gap-1 [--mat-icon-button-state-layer-size:32px] sm:gap-3 sm:[--mat-icon-button-state-layer-size:40px]"
+        >
+          <app-question-notes [questionId]="current.id" [question]="current.title" />
+
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-pressed]="isMarked()"
+            [attr.aria-label]="(isMarked() ? 'Remove from review: ' : 'Mark for review: ') + current.title"
+            [matTooltip]="isMarked() ? 'Remove from review' : 'Mark for review'"
+            (click)="toggleMarked()"
+          >
+            <mat-icon
+              [class]="
+                isMarked()
+                  ? 'text-(--mat-sys-primary)'
+                  : 'text-(--mat-sys-on-surface-variant)'
+              "
+              >{{ isMarked() ? 'bookmark' : 'bookmark_border' }}</mat-icon
+            >
+          </button>
+        </div>
+      </div>
+
+      <h1 class="m-0 text-xl leading-snug font-semibold sm:text-2xl">{{ current.title }}</h1>
+      <p class="m-0 text-sm text-(--mat-sys-on-surface-variant)">
+        Reading chapter &middot; {{ current.sourceId }}
+      </p>
+
+      <app-question-nav
+        label="Previous and next chapter"
+        [previous]="previousLink()"
+        [next]="nextLink()"
+      />
+    </header>
+
+    <div
+      class="flex flex-col gap-3 text-[0.95rem] leading-relaxed text-(--mat-sys-on-surface-variant)"
+      data-testid="chapter-content"
+    >
+      @for (block of blocks(); track $index) {
+        @if (block.kind === 'heading') {
+          @switch (block.level) {
+            @case (2) {
+              <h2 class="m-0 mt-3 text-lg font-semibold text-(--mat-sys-on-surface)">
+                {{ block.text }}
+              </h2>
+            }
+            @case (3) {
+              <h3 class="m-0 mt-2 text-base font-semibold text-(--mat-sys-on-surface)">
+                {{ block.text }}
+              </h3>
+            }
+            @default {
+              <h4 class="m-0 mt-2 text-sm font-semibold text-(--mat-sys-on-surface)">
+                {{ block.text }}
+              </h4>
+            }
+          }
+        } @else if (block.kind === 'paragraph') {
+          <p class="m-0">
+            @for (run of block.runs; track $index) {
+              @if (run.code) {
+                <code
+                  class="rounded bg-(--mat-sys-surface-container-high) px-1 py-0.5 font-mono text-[0.85em]"
+                  >{{ run.text }}</code
+                >
+              } @else if (run.bold) {
+                <strong class="font-semibold text-(--mat-sys-on-surface)">{{ run.text }}</strong>
+              } @else if (run.italic) {
+                <em>{{ run.text }}</em>
+              } @else {
+                {{ run.text }}
+              }
+            }
+          </p>
+        } @else {
+          <ul class="m-0 flex list-disc flex-col gap-1 pl-5">
+            @for (item of block.items; track $index) {
+              <li>
+                @for (run of item; track $index) {
+                  @if (run.code) {
+                    <code
+                      class="rounded bg-(--mat-sys-surface-container-high) px-1 py-0.5 font-mono text-[0.85em]"
+                      >{{ run.text }}</code
+                    >
+                  } @else if (run.bold) {
+                    <strong class="font-semibold text-(--mat-sys-on-surface)">{{ run.text }}</strong>
+                  } @else if (run.italic) {
+                    <em>{{ run.text }}</em>
+                  } @else {
+                    {{ run.text }}
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+      }
+    </div>
+
+    <section class="flex flex-col gap-3 border-t border-(--mat-sys-outline-variant) pt-4">
+      <div>
+        <h2 class="m-0 text-lg font-semibold">Review questions</h2>
+        <p class="m-0 text-sm text-(--mat-sys-on-surface-variant)">
+          Open each answer to check the chapter in interview form.
+        </p>
+      </div>
+
+      @for (review of current.reviewQuestions; track review.question) {
+        <details class="rounded-lg border border-(--mat-sys-outline-variant) p-3">
+          <summary class="cursor-pointer font-medium">{{ review.question }}</summary>
+          <p class="mt-2 text-sm leading-relaxed text-(--mat-sys-on-surface-variant)"
+            data-testid="review-answer"
+          >
+            @for (run of reviewRuns(review.answer); track $index) {
+              @if (run.code) {
+                <code
+                  class="rounded bg-(--mat-sys-surface-container-high) px-1 py-0.5 font-mono text-[0.85em]"
+                  >{{ run.text }}</code
+                >
+              } @else if (run.bold) {
+                <strong class="font-semibold text-(--mat-sys-on-surface)">{{ run.text }}</strong>
+              } @else if (run.italic) {
+                <em>{{ run.text }}</em>
+              } @else {
+                {{ run.text }}
+              }
+            }
+          </p>
+        </details>
+      }
+    </section>
+
+    <app-question-nav
+      class="mt-2 border-t border-(--mat-sys-outline-variant) pt-4"
+      label="Previous and next chapter, at the end of the chapter"
+      [previous]="previousLink()"
+      [next]="nextLink()"
+    />
+  </section>
+} @else {
+  <section class="mx-auto flex max-w-4xl flex-col items-start gap-4 p-4 sm:p-6">
+    <h1 class="m-0 text-xl font-semibold">Chapter not found</h1>
+    <p class="m-0 text-(--mat-sys-on-surface-variant)">
+      Nothing in System Design matches &ldquo;{{ chapterId() }}&rdquo;.
+    </p>
+    <a mat-stroked-button routerLink="/system-design">
+      <mat-icon>arrow_back</mat-icon>
+      All System Design chapters
+    </a>
+  </section>
+}

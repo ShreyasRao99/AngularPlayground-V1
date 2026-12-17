@@ -64,7 +64,7 @@ readonly pokemon$ = this.name$.pipe(
 
 // There is no general-purpose async computed() API.
 // Compare resource(), toSignal(), and the RxJS pipeline instead.`,
-    covers: ['signals-1', 'signals-4'],
+    covers: ['signals-1', 'signals-4', 'signals-2', 'signals-11', 'signals-12', 'signals-13', 'signals-14', 'signals-16'],
   },
   {
     id: 'signals-dex-store',
@@ -358,6 +358,54 @@ readonly detail = resource({
 } @else if (detail.hasValue()) {
   <pre>{{ detail.value() | json }}</pre>
 }`,
-    covers: ['signals-3', 'signals-2'],
+    covers: ['signals-3', 'signals-2', 'signals-9', 'signals-15'],
+  },
+  {
+    id: 'signals-basics',
+    category: 'signals',
+    title: 'Signals basics: set/update, computed, effect, and RxJS bridge',
+    summary: 'Hands-on counter/cart examples for the signal APIs interviewers ask about.',
+    durationMinutes: 45,
+    prompt:
+      'Build a tiny signal-driven component: a counter, a derived value, and an RxJS-backed search, so you can explain when signals replace RxJS and when they do not.',
+    endpoints: [
+      { path: '/pokemon?limit=20', note: 'Optional: feed a small list for a derived total/search demo' },
+    ],
+    steps: [
+      {
+        title: 'Writable signal + set/update',
+        task: 'Create `count = signal(0)`. Wire a button to `set` and another to `update(n => n+1)`. Explain the difference (replace vs derive from previous) and why update avoids stale reads.',
+        learn: 'signal(), set(), update()',
+      },
+      {
+        title: 'computed and effect (and when NOT to use effect)',
+        task: 'Add `double = computed(() => count() * 2)` and render it. Add an effect that logs changes, then refactor it away: show why setting another signal inside an effect is usually wrong and prefer computed/linkedSignal. Mention untracked() for reading without dependency.',
+        learn: 'computed() vs effect()',
+      },
+      {
+        title: 'Bridge RxJS <-> signals',
+        task: 'Convert an Observable to a signal with toSignal() for template rendering, and convert a signal to an Observable with toObservable() to run debounceTime/switchMap for a live search. Explain: keep RxJS for async/time/cancellation; keep signals for sync state.',
+        learn: 'toSignal/toObservable and the boundary',
+      },
+      {
+        title: 'BehaviorSubject -> signal store',
+        task: 'Take a small BehaviorSubject-in-a-service pattern and replace it with a private writable signal plus a public readonly signal/computed. Show that consumers read `value()` directly with no subscription.',
+        learn: 'Replacing BehaviorSubject with signals',
+      },
+    ],
+    stretch: [
+      'Add a linkedSignal that resets selection when the source list changes.',
+      'Show a cart-total computed and contrast it with a debounced search Observable.',
+    ],
+    starter: `count = signal(0);
+double = computed(() => this.count() * 2);
+inc() { this.count.update(n => n + 1); }
+
+// RxJS boundary
+query = signal('');
+results = toSignal(toObservable(this.query).pipe(
+  debounceTime(300), distinctUntilChanged(), switchMap(q => this.api.search(q))
+), { initialValue: [] });`,
+    covers: ['signals-12', 'signals-13', 'signals-14', 'signals-16', 'signals-11', 'signals-9', 'signals-15'],
   },
 ];

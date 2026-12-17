@@ -181,7 +181,7 @@ export class PokemonCard {}
   <h3 card-body>{{ pokemon.name }}</h3>
   <button card-actions (click)="remove(pokemon)">Remove</button>
 </app-pokemon-card>`,
-    covers: ['angular-21', 'angular-2', 'angular-1'],
+    covers: ['angular-21', 'angular-2', 'angular-1', 'angular-57', 'angular-58'],
   },
   {
     id: 'angular-signal-paginator',
@@ -332,7 +332,7 @@ export class Paginator {
 // The parent owns the API request state.
 // The paginator never calls the API.`,
 
-    covers: ['angular-5', 'angular-16', 'angular-17', 'angular-1', 'signals-1', 'signals-8'],
+    covers: ['angular-5', 'angular-16', 'angular-17', 'angular-1', 'signals-1', 'signals-8', 'angular-36', 'angular-40', 'angular-54'],
   },
   {
     id: 'angular-star-rating',
@@ -528,7 +528,7 @@ export class TodoStore {
     );
   }
 }`,
-    covers: ['angular-1', 'angular-2', 'angular-16', 'signals-3', 'signals-1'],
+    covers: ['angular-1', 'angular-2', 'angular-16', 'signals-3', 'signals-1', 'angular-70', 'angular-24'],
   },
   {
     id: 'angular-filter-store',
@@ -596,7 +596,7 @@ export class DexFilterStore {
 // - Reads the selected type through the service.
 // - Displays matching Pokémon.
 // - Displays loading and error states.`,
-    covers: ['angular-8', 'angular-4', 'angular-2'],
+    covers: ['angular-8', 'angular-4', 'angular-2', 'angular-71', 'angular-72', 'angular-73'],
   },
   {
     id: 'angular-runtime-forms',
@@ -680,7 +680,7 @@ const nameTaken: AsyncValidatorFn = (control) => {
 };
 
 form = new FormGroup({ name: new FormControl('', { asyncValidators: [nameTaken], updateOn: 'change' }) });`,
-    covers: ['angular-25', 'angular-13', 'angular-22', 'angular-12'],
+    covers: ['angular-25', 'angular-13', 'angular-22', 'angular-12', 'angular-33', 'angular-65', 'angular-64', 'angular-63'],
   },
   {
     id: 'angular-interceptors',
@@ -752,7 +752,47 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) =>
 // http.get('/pokemon/missingno', {
 //   context: new HttpContext().set(HIDE_SPINNER, true),
 // })`,
-    covers: ['angular-19', 'angular-31', 'angular-30'],
+    covers: ['angular-19', 'angular-31', 'angular-30', 'angular-34', 'angular-49', 'angular-69', 'angular-74'],
+  },
+  {
+    id: 'angular-architecture-migration',
+    category: 'angular',
+    title: 'Architecture, migration and modern Angular choices',
+    summary: 'A planning POC: structure a feature domain, plan upgrades, and pick modern APIs.',
+    durationMinutes: 75,
+    prompt:
+      'Do a hands-on architecture pass over the Pokédex: carve a feature domain, sketch a migration plan to modern Angular, and justify modern choices (standalone, signals, zoneless, SSR/hydration, SignalStore/NgRx). This is a design+code exercise, not a single widget.',
+    endpoints: [
+      { path: '/pokemon?limit=20', note: 'Use the list feature as the domain you restructure' },
+    ],
+    steps: [
+      {
+        title: 'Feature domain boundaries',
+        task: 'Move list/detail into a feature folder with its own routes, data-access service, and models. Add a lint-style rule (or document it) that other features cannot import its internals. Compare with a type-based shared/ dumping ground.',
+        learn: 'Feature domains and preventing shared-code sprawl',
+      },
+      {
+        title: 'Migration plan',
+        task: 'Write a stepwise plan to move an older Angular app to current: standalone + control flow + signals, then zoneless, then SSR/hydration where it fits. Include PrimeNG->Material strangler approach (wrappers, one slice at a time) and branch/flag strategy.',
+        learn: 'Upgrade/migration planning and library migration',
+      },
+      {
+        title: 'Modern choices checklist',
+        task: 'For one feature, decide: standalone route (loadComponent), signal inputs/outputs, OnPush/zoneless, provideHttpClient interceptors, functional guards, afterNextRender for DOM libs. Note what changes vs NgModule/constructor/Zone.js era and where NgRx Store vs Signal Store fits.',
+        learn: 'Modern Angular APIs and trade-offs',
+      },
+    ],
+    stretch: [
+      'Add a micro-frontend boundary sketch (Module Federation/native federation) and say when NOT to use it.',
+      'Document a11y/perf report checklist for the feature.',
+    ],
+    starter: `// feature routes
+export const POKEDEX_ROUTES: Routes = [
+  { path: '', loadComponent: () => import('./pages/list').then(m => m.ListPage) },
+  { path: ':name', loadComponent: () => import('./pages/detail').then(m => m.DetailPage) },
+];
+// app.config: provideRouter(routes), provideHttpClient(withInterceptors([...]))`,
+    covers: ['angular-27', 'angular-29', 'angular-32', 'angular-37', 'angular-44', 'angular-45', 'angular-50', 'angular-51', 'angular-52', 'angular-53', 'angular-56', 'angular-76', 'angular-77'],
   },
   {
     id: 'angular-route-guards',
@@ -824,7 +864,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) =>
 // @if (auth.isAdmin()) {
 //   <a routerLink="/reports">Reports</a>
 // }`,
-    covers: ['angular-15', 'angular-41', 'angular-14'],
+    covers: ['angular-15', 'angular-41', 'angular-14', 'angular-66', 'angular-67', 'angular-68', 'angular-75'],
   },
   {
     id: 'angular-directive-pipe',
@@ -881,7 +921,7 @@ export class PokemonWeight implements PipeTransform {
     return '';
   }
 }`,
-    covers: ['angular-3', 'angular-35', 'angular-2'],
+    covers: ['angular-3', 'angular-35', 'angular-2', 'angular-38', 'angular-59', 'angular-60', 'angular-61', 'angular-62'],
   },
   {
     id: 'angular-browse-page',
@@ -991,6 +1031,9 @@ export class BrowsePage {
       'css-11',
       'html-4',
       'performance-16',
+      'angular-42',
+      'angular-43',
+      'angular-47',
     ],
   },
 ];

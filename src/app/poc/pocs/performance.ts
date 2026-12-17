@@ -78,6 +78,8 @@ readonly sorted = computed(() => {
       'performance-8',
       'performance-22',
       'angular-35',
+      'performance-32',
+      'performance-33',
     ],
   },
   {
@@ -154,7 +156,7 @@ new PerformanceObserver((list) => {
     }
   }
 }).observe({ type: 'layout-shift', buffered: true });`,
-    covers: ['performance-16', 'performance-6', 'performance-20', 'performance-13'],
+    covers: ['performance-16', 'performance-6', 'performance-20', 'performance-13', 'performance-1', 'performance-3', 'performance-5'],
   },
   {
     id: 'perf-cache-prefetch',
@@ -230,7 +232,7 @@ const prefetch$ = new Subject<string>().pipe(
   takeUntilDestroyed(destroyRef),
 );
 prefetch$.subscribe();`,
-    covers: ['performance-14', 'performance-11', 'rxjs-6', 'performance-12'],
+    covers: ['performance-14', 'performance-11', 'rxjs-6', 'performance-12', 'performance-24', 'performance-34'],
   },
   {
     id: 'perf-profile-first',
@@ -369,7 +371,7 @@ readonly visible = computed(() =>
 } @placeholder {
   <div class="chart-skeleton"></div>
 }`,
-    covers: ['performance-27', 'performance-8', 'performance-26'],
+    covers: ['performance-27', 'performance-8', 'performance-26', 'performance-2', 'performance-4', 'performance-10', 'performance-17', 'performance-18', 'performance-19', 'performance-28', 'performance-29', 'performance-30', 'performance-31', 'performance-35'],
     demoRoute: '/performance/devtools-demo',
   },
 ];

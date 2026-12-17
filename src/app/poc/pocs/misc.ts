@@ -280,4 +280,80 @@ ngOnDestroy() {
 }`,
     covers: ['misc-21', 'js-21', 'performance-15', 'performance-7'],
   },
+  {
+    id: 'misc-ai-workflow',
+    category: 'misc',
+    title: 'AI coding workflow and delivery hygiene',
+    summary: 'Practice using AI tools safely in a real Angular codebase: prompts, review, tests, and delivery.',
+    durationMinutes: 60,
+    prompt:
+      'Use an AI coding agent on a small Angular task, then review and ship it like a professional: clear prompt, constrained scope, verify tests/build, and review risks (security, a11y, perf, wrong RxJS/signals). Also map the supporting workflow concepts (Agile/Scrum/Kanban, CI/CD, MCP).',
+    endpoints: [
+      { path: '/pokemon?limit=20', note: 'A small feature surface to change safely' },
+    ],
+    steps: [
+      {
+        title: 'Prompt the agent well',
+        task: 'Write a prompt that states goal, constraints, files, and acceptance criteria. Compare "prompting a model" vs "using an agent with tools". Ask it to explain its plan before editing.',
+        learn: 'Prompting vs agentic workflow, AGENTS/skills/MCP context',
+      },
+      {
+        title: 'Review AI output',
+        task: 'Inspect the diff for correctness, edge cases, type safety, subscription cleanup, security (XSS/innerHTML/secrets), a11y and perf. Run tests/build yourself; do not trust confidence.',
+        learn: 'Reviewing AI-generated Angular code',
+      },
+      {
+        title: 'Delivery basics',
+        task: 'Write the Definition of Done for the change: tests, lint/typecheck/build, PR notes, and where it fits in Scrum/Kanban. Explain CI vs CD vs deployment and what would be automated.',
+        learn: 'Agile/CI-CD/testing responsibilities',
+      },
+    ],
+    stretch: [
+      'Create a small AGENTS.md note for the command to run tests/build.',
+      'Add a minimal MCP/tool example and explain trust boundaries.',
+    ],
+    starter: `# Prompt template
+Goal:
+Constraints:
+Files to touch:
+Acceptance criteria:
+Verify with: npx ng test && npx ng build`,
+    covers: ['misc-8', 'misc-9', 'misc-10', 'misc-11', 'misc-12', 'misc-13', 'misc-14', 'misc-16', 'misc-17', 'misc-18', 'misc-19', 'misc-23'],
+  },
+  {
+    id: 'misc-pwa-security',
+    category: 'misc',
+    title: 'PWA, HTTPS and real security boundaries',
+    summary: 'Add PWA basics and reason about HTTPS/CORS/security trade-offs.',
+    durationMinutes: 45,
+    prompt:
+      'Turn a small feature into an offline-friendly PWA slice and document the security model: what HTTPS gives you, what it does not, and how CORS/auth fit.',
+    endpoints: [
+      { path: '/pokemon?limit=20', note: 'Cache a read-only list for offline use' },
+    ],
+    steps: [
+      {
+        title: 'PWA essentials',
+        task: 'Add/inspect manifest + service worker (Angular PWA schematic concepts). Define cache strategy for the list and an update flow. Explain when PWA is worth it.',
+        learn: 'PWA, service worker caching, update invalidation',
+      },
+      {
+        title: 'HTTPS and CORS reality check',
+        task: 'Explain what HTTPS protects (transport integrity/confidentiality) and what it does not (XSS, auth bugs, bad CORS). Show a CORS failure and the correct server-side fix (not a client bypass).',
+        learn: 'HTTPS vs security, CORS',
+      },
+      {
+        title: 'Auth/data boundaries',
+        task: 'List what belongs client-side vs server-side for a protected resource. Confirm API enforces auth; UI handles 401/403 gracefully.',
+        learn: 'Security boundaries',
+      },
+    ],
+    stretch: [
+      'Add offline fallback UI and a stale-while-revalidate strategy.',
+      'Show a CSP/header checklist for a real deployment.',
+    ],
+    starter: `// ng add @angular/pwa
+// ngsw-config.json: cache API responses with freshness strategy`,
+    covers: ['misc-22', 'misc-15', 'misc-7', 'misc-20'],
+  },
 ];
