@@ -68,7 +68,7 @@ describe('QuestionList', () => {
 
   it('should show every question in the category by default', async () => {
     const fixture = await createList();
-    expect(rows(fixture).length).toBe(27);
+    expect(rows(fixture).length).toBe(35);
     expect(fixture.componentInstance['hasActiveFilters']()).toBe(false);
   });
 
@@ -79,7 +79,7 @@ describe('QuestionList', () => {
     expect(rows(fixture).length).toBe(5);
 
     selectDifficulties(fixture, ['medium']);
-    expect(rows(fixture).length).toBe(15);
+    expect(rows(fixture).length).toBe(23);
 
     selectDifficulties(fixture, ['basic', 'advanced']);
     expect(rows(fixture).length).toBe(12);
@@ -115,7 +115,7 @@ describe('QuestionList', () => {
   it('should toggle review state and filter on it', async () => {
     const fixture = await createList();
     const buttons = markButtons(fixture);
-    expect(buttons.length).toBe(27);
+    expect(buttons.length).toBe(35);
 
     buttons[0].click();
     fixture.detectChanges();
@@ -125,7 +125,7 @@ describe('QuestionList', () => {
 
     fixture.componentInstance['markedFilter'].set('unmarked');
     fixture.detectChanges();
-    expect(rows(fixture).length).toBe(26);
+    expect(rows(fixture).length).toBe(34);
 
     fixture.componentInstance['markedFilter'].set('marked');
     fixture.detectChanges();

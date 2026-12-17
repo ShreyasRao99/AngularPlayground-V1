@@ -78,7 +78,7 @@ export function createPokemonFetcher(http: HttpClient) {
 
 // Inject HttpClient in an Angular service and create the fetcher there.
 // Do not return the Map itself.`,
-    covers: ['js-3', 'js-1', 'js-2', 'js-15'],
+    covers: ['js-3', 'js-1', 'js-2', 'js-15', 'js-27', 'js-37'],
   },
   {
     id: 'js-array-pipeline',
@@ -113,6 +113,16 @@ export function createPokemonFetcher(http: HttpClient) {
         title: 'Find the min and max without sorting',
         task: `Find the lightest and heaviest Pokémon in one pass using reduce(), without sorting the array. Then write a second version using a for...of loop that keeps running minimum and maximum values. Compare both approaches. Try Math.min(...weights) with the 151-item dataset, then explain why spreading a very large array into function arguments can exceed an engine argument limit.`,
         learn: 'How do you find the minimum and maximum value in an array',
+      },
+      {
+        title: 'Shallow copy, deep copy and the spread trap',
+        task: `Take a Pokémon detail object, copy it with spread, then mutate a nested field (e.g. types[0]). Observe the original changing because nested objects share references. Fix it with structuredClone (and note JSON stringify/parse limits). Also predict the shallow-copy interview snippet: top-level primitive changes do not leak, nested object changes do.`,
+        learn: 'Shallow vs deep copy, and the spread/output trap',
+      },
+      {
+        title: 'Group, total, and reshape immutably',
+        task: `Group Pokémon by primary type with reduce (or Object.groupBy), then calculate total base experience per type. Implement move-zeros-to-end (stable, O(n)) and an immutable insert/remove (slice/spread or toSpliced) as small pure utility functions with tests. Explain why these are pure functions: same input => same output, no mutation.`,
+        learn: 'Grouping, totals, immutable array edits, pure functions',
       },
       {
         title: 'Get bitten by coercion',
@@ -166,7 +176,7 @@ export class PokemonDataService {
 
 // In a component, subscribe using the async pipe or signals.
 // Fetch detail records separately; the list endpoint does not include stats.`,
-    covers: ['js-9', 'js-16', 'js-19', 'js-20'],
+    covers: ['js-9', 'js-16', 'js-19', 'js-20', 'js-22', 'js-23', 'js-29', 'js-31', 'js-32', 'js-33', 'js-34', 'js-35', 'js-40'],
   },
 
   {
@@ -451,6 +461,16 @@ export function buildPokemonParams(filters: PokemonFilters = {}): HttpParams {
         task: `In the native experiment, add and remove a listener using the same function reference, then repeat using an AbortController signal. In an Angular component, use a template event binding where possible; if you must register a native listener manually, clean it up with DestroyRef or ngOnDestroy. Finally, log the order of Promise.then(), queueMicrotask() and setTimeout(0) to compare microtasks and macrotasks.`,
         learn: 'Listener cleanup and the task queues',
       },
+      {
+        title: 'The var/let loop + async timing gotcha',
+        task: `Run a for loop with var that schedules setTimeout/logging and predict the output, then fix it with let (block scope) and by capturing the value. Explain why var shares one binding while let creates one per iteration. Tie it back to closures retaining state.`,
+        learn: 'var vs let in async callbacks (classic output question)',
+      },
+      {
+        title: 'Memory/GC mental model',
+        task: `Explain how mark-and-sweep GC makes unreachable objects collectible, then intentionally create a leak (a growing array or an unremoved listener/interval) and observe retained memory growth. Fix it by removing the reference/listener. Connect this to closure-captured state.`,
+        learn: 'Memory allocation, garbage collection and leaks',
+      },
     ],
     stretch: [
       'Add a { passive: true } wheel or touch listener and note what you can no longer do.',
@@ -486,7 +506,7 @@ grid?.addEventListener('click', onCardClick);
 
 // If you register native listeners in an Angular component,
 // remove them with DestroyRef/ngOnDestroy or an AbortController.`,
-    covers: ['js-7', 'js-8', 'js-5'],
+    covers: ['js-7', 'js-8', 'js-5', 'js-21'],
   },
   {
     id: 'js-modules-lazy',
@@ -552,7 +572,7 @@ export class PokemonApiService {
 
 // Keep pure formatting helpers in a separate utility module.
 // Angular Router loads the detail component chunk when the route is visited.`,
-    covers: ['js-5', 'js-16'],
+    covers: ['js-5', 'js-16', 'js-24', 'js-36', 'js-38', 'js-39'],
   },
   {
     id: 'js-broadcast-channel',
@@ -679,6 +699,11 @@ export class FavouritesSyncService implements OnDestroy {
         task: `Test all implementations with empty arrays, invalid inputs, missing callbacks and callbacks that throw errors. Verify that the original arrays remain unchanged. Compare your implementations with the native JavaScript methods and understand the differences.`,
         learn: 'Defensive programming, error propagation and native JavaScript behaviour.',
       },
+      {
+        title: 'Quick JS gotchas and recursion practice',
+        task: `Log typeof null and typeof NaN and explain the historic bug and NaN being a number (use Number.isNaN). Then implement a small recursive function (factorial, flatten a nested array, or a tree walk) with a clear base case and show what happens when the base case is missing (stack overflow).`,
+        learn: 'typeof null/NaN and recursion basics',
+      },
     ],
     stretch: [
       'Implement forEach() with input validation.',
@@ -765,6 +790,6 @@ function myBind(fn, context, ...presetArgs) {
 // 2. Test invalid inputs.
 // 3. Test callbacks that throw errors.
 // 4. Compare results with native methods.`,
-    covers: ['js-26', 'js-9', 'js-14'],
+    covers: ['js-26', 'js-9', 'js-14', 'js-28', 'js-30', 'js-41'],
   },
 ];

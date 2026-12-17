@@ -777,6 +777,11 @@
           "title": "WeakMap for private per-object state",
           "code": "const meta = new WeakMap();\nfunction tag(node) { meta.set(node, { visits: 0 }); }\nfunction visits(node) { return meta.get(node)?.visits ?? 0; }",
           "explanation": "Because the keys are objects, entries are collected once the nodes become unreachable."
+        },
+        {
+          "title": "Side-by-side diff: object vs Map vs Set vs WeakMap",
+          "code": "// Plain object: string/symbol keys only, inherits prototype keys\nconst obj = { name: 'Ada' };\nconsole.log(Object.keys(obj)); // ['name']\n\n// Map: any key, ordered, iterable, has size + clear()\nconst map = new Map();\nmap.set('name', 'Ada');\nmap.set({ id: 1 }, 'object key');\nconsole.log(map.size);        // 2\nfor (const [k, v] of map) console.log(k, v);\n\n// Set: unique values, fast membership, ordered/iterable\nconst set = new Set([1, 2, 2, 3]);\nconsole.log(set.size);        // 3\nconsole.log(set.has(2));      // true\n\n// WeakMap: object keys only, not iterable, no size, keys are weakly held\nlet target = { id: 1 };\nconst weak = new WeakMap();\nweak.set(target, 'metadata');\nconsole.log(weak.get(target)); // 'metadata'\ntarget = null;                 // entry can be garbage-collected",
+          "explanation": "Use an object for simple records, Map for arbitrary/ordered key-value pairs, Set for unique values/membership, and WeakMap for private metadata keyed by objects when you want GC-friendly entries."
         }
       ]
     },
@@ -1107,6 +1112,273 @@
       "tags": [
         "NEW"
       ]
+    },
+    {
+      "id": "js-29",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is the difference between a pure function and an impure function, and when would you use recursion?",
+      "answer": "A **pure function** always returns the same output for the same input and has no side effects (no mutation of outside state, no I/O, no random/time reads). That makes it predictable, easy to test and safe to memoize. An impure function depends on or changes external state. In Angular/React-style UIs, reducers, selectors and computed values should be pure; API calls, logging and DOM writes are necessarily impure and belong at the edges.\n\n**Recursion** is when a function calls itself to solve a smaller sub-problem. It needs a base case to stop and a step that moves toward it; without that you blow the call stack. Use it for naturally nested data (trees, menus, comment threads, deep clone/traversal). For large or unbounded depth prefer an explicit stack/loop to avoid stack overflow.",
+      "examples": [
+        {
+          "title": "Pure vs impure",
+          "code": "// pure\nconst add = (a: number, b: number) => a + b;\n\n// impure: mutates external state\nlet total = 0;\nconst addToTotal = (n: number) => { total += n; return total; };",
+          "explanation": "The pure function is testable in isolation; the impure one depends on when it was called."
+        },
+        {
+          "title": "Recursive traversal",
+          "code": "function sumTree(node: { value: number; children?: any[] }): number {\n  if (!node) return 0;\n  return node.value + (node.children ?? []).reduce((s, c) => s + sumTree(c), 0);\n}",
+          "explanation": "Base case is a missing node; each call reduces the problem to children."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-30",
+      "category": "javascript",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What do console.log(typeof null) and console.log(typeof NaN) print, and why?",
+      "answer": "`typeof null` prints `\"object\"`. This is a long-standing JavaScript bug from the original implementation (null was represented with a type tag that matched objects) and it cannot be fixed without breaking the web. Check for null with `value === null` or `value == null`.\n\n`typeof NaN` prints `\"number\"`. `NaN` means \"Not-a-Number\" but its type is still number (it is the result of a failed numeric operation). `NaN === NaN` is false, so test with `Number.isNaN(value)` (preferred) rather than `===`.",
+      "examples": [
+        {
+          "title": "The classic outputs",
+          "code": "console.log(typeof null); // \"object\"\nconsole.log(typeof NaN);  // \"number\"\nconsole.log(NaN === NaN); // false\nconsole.log(Number.isNaN(NaN)); // true",
+          "explanation": "Use === null for null checks and Number.isNaN for NaN checks."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-31",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "Given a nested object copied with spread, what changes in the original when you mutate the copy?",
+      "answer": "Spread (and `Object.assign`) make a **shallow copy**: top-level primitives are copied, but nested objects/arrays are copied by reference. Mutating a top-level primitive on the copy does not affect the original; mutating a nested object does, because both point to the same inner reference.\n\nFor a true independent copy use `structuredClone(obj)` (handles nested objects, arrays, dates, maps; not functions/DOM nodes) or a deep-clone utility. JSON stringify/parse works only for JSON-safe data.",
+      "examples": [
+        {
+          "title": "Shallow copy pitfall",
+          "code": "const user = { name: 'John', address: { city: 'Hyderabad' } };\nconst userCopy = { ...user };\nuserCopy.name = 'David';\nuserCopy.address.city = 'Bangalore';\nconsole.log(user.name);         // 'John' (top-level copied)\nconsole.log(user.address.city); // 'Bangalore' (nested shared ref)",
+          "explanation": "Only the first level was copied; address is the same object."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-32",
+      "category": "javascript",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you move all zeros to the end of an array while preserving the order of non-zero elements?",
+      "answer": "Use a two-pointer/write-index approach in one pass: iterate through the array, write each non-zero to the next write position, then fill the rest with zeros. This is O(n) time and O(1) extra space and preserves order (stable). Avoid `sort` for this — sort is not guaranteed stable for this purpose and is O(n log n).",
+      "examples": [
+        {
+          "title": "In-place stable move",
+          "code": "function moveZeros(arr: number[]): number[] {\n  let write = 0;\n  for (let i = 0; i < arr.length; i++) {\n    if (arr[i] !== 0) arr[write++] = arr[i];\n  }\n  while (write < arr.length) arr[write++] = 0;\n  return arr;\n}\nmoveZeros([0, 1, 0, 3, 12, 0, 5]); // [1, 3, 12, 5, 0, 0, 0]",
+          "explanation": "Non-zeros are compacted forward in order; remaining slots become zero."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-33",
+      "category": "javascript",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you group an array of objects by a property (e.g. employees by department)?",
+      "answer": "Use `reduce` (or a simple loop) to build an object/map keyed by the grouping field. For a modern, readable option use `Object.groupBy(items, fn)` where available, with a reduce fallback. This is a common data-shaping step before rendering lists or summaries.",
+      "examples": [
+        {
+          "title": "Group by department",
+          "code": "const employees = [\n  { name: 'Amit', department: 'IT' },\n  { name: 'Neha', department: 'HR' },\n  { name: 'Raj', department: 'IT' },\n  { name: 'Priya', department: 'Finance' },\n  { name: 'John', department: 'HR' },\n];\nconst grouped = employees.reduce<Record<string, typeof employees>>((acc, e) => {\n  (acc[e.department] ??= []).push(e);\n  return acc;\n}, {});\n// { IT: [Amit,Raj], HR: [Neha,John], Finance: [Priya] }",
+          "explanation": "Each key collects the items that share that department."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-34",
+      "category": "javascript",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you calculate a total per category from an array of transactions?",
+      "answer": "Reduce the array into an object keyed by category, accumulating the amount. Initialise missing keys to 0 before adding. This is the same grouping pattern as group-by, but collapsing each group to a number instead of an array.",
+      "examples": [
+        {
+          "title": "Sum per category",
+          "code": "const txns = [\n  { category: 'food', amount: 120 },\n  { category: 'travel', amount: 500 },\n  { category: 'food', amount: 80 },\n];\nconst totals = txns.reduce<Record<string, number>>((acc, t) => {\n  acc[t.category] = (acc[t.category] ?? 0) + t.amount;\n  return acc;\n}, {});\n// { food: 200, travel: 500 }",
+          "explanation": "Accumulate into a dictionary; the ?? 0 handles the first sighting."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-35",
+      "category": "javascript",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How would you insert and remove elements at specific positions in an array immutably?",
+      "answer": "For immutable updates (important in Angular/React state), avoid mutating methods like `splice`/`push` on the original. Use `slice` and spread to build a new array: to insert, spread before + new item + after; to remove, filter by index or spread around the removed index. `toSpliced()` (ES2023) returns a new array without mutating.",
+      "examples": [
+        {
+          "title": "Insert 7 after 3, remove 5",
+          "code": "const arr = [1, 2, 3, 4, 5, 6];\n// insert 7 after 3 (index of 3 is 2)\nconst with7 = [...arr.slice(0, 3), 7, ...arr.slice(3)];\n// remove 5\nconst result = with7.filter(x => x !== 5);\nconsole.log(result); // [1, 2, 3, 7, 4, 6]",
+          "explanation": "Each step returns a new array; the original stays unchanged."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-36",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is the difference between an interface and a type alias in TypeScript, and how do you use them in Angular?",
+      "answer": "Both describe shapes. An **interface** can be extended (`extends`) and declaration-merged (two declarations with the same name merge) — good for public object contracts and models. A **type alias** can represent unions, intersections, tuples, mapped/conditional types and primitives — things interfaces cannot express.\n\nIn Angular, use interfaces/types for component inputs, API response models, and form value shapes; prefer `interface` for extensible object models and `type` for unions like `type Status = 'idle' | 'loading' | 'error'`. Neither exists at runtime (TypeScript erases them), so they add no bundle cost. A `class` is different: it exists at runtime and can carry implementation.",
+      "examples": [
+        {
+          "title": "Interface vs type",
+          "code": "interface User { id: string; name: string; }\ninterface Admin extends User { role: 'admin'; }\n\ntype Status = 'idle' | 'loading' | 'error'; // union - type only\ntype ApiResult<T> = { data: T } | { error: string };",
+          "explanation": "Use interface for extendable object shapes; type for unions/compositions."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-37",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How does JavaScript memory management and garbage collection work, and what causes leaks?",
+      "answer": "JavaScript allocates memory when values/objects are created and frees it automatically via **garbage collection** (GC). Modern engines use mark-and-sweep: starting from roots (globals, current stack, active closures), they mark reachable objects and collect unreachable ones. You do not free memory manually.\n\nLeaks happen when something stays reachable unintentionally: forgotten timers/intervals, event listeners never removed, detached DOM nodes still referenced, closures holding large objects, growing caches/maps without eviction, or long-lived subscriptions. In Angular, unsubscribe/`takeUntilDestroyed`/async pipe and clean up listeners in destroy to let GC reclaim.",
+      "examples": [
+        {
+          "title": "A leak and the fix",
+          "code": "// leak: listener never removed\nwindow.addEventListener('resize', this.onResize);\n\n// fix: remove on destroy / use AbortController\nconst ac = new AbortController();\nwindow.addEventListener('resize', this.onResize, { signal: ac.signal });\n// later\nac.abort(); // removes listener, allows GC",
+          "explanation": "The active listener keeps the handler (and its closure) reachable."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-38",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you run a second API call only after the first succeeds, and can you use Promises in Angular?",
+      "answer": "Chain the calls so the second depends on the first result. With Promises, return/await the next call inside `then` or after `await`. With RxJS (idiomatic in Angular), use `switchMap`/`concatMap` to map the first response into the second request.\n\nYou *can* use Promises in Angular (async/await works fine), but Angular's `HttpClient` returns Observables because they support cancellation, retries, operators and multiple emissions. Prefer Observables for HTTP streams; convert with `firstValueFrom/lastValueFrom` only when a one-shot Promise is genuinely simpler.",
+      "examples": [
+        {
+          "title": "Sequential calls",
+          "code": "// Promise\nconst user = await fetchUser(id);\nconst orders = await fetchOrders(user.id);\n\n// RxJS (Angular)\nthis.http.get<User>(`/api/user/${id}`).pipe(\n  switchMap(user => this.http.get<Order[]>(`/api/orders/${user.id}`)),\n).subscribe(orders => this.orders.set(orders));",
+          "explanation": "The second call uses data from the first; RxJS also gives cancellation/retry."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-39",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How would you implement a retry where an API call fails the first time and succeeds the second time?",
+      "answer": "Wrap the call in retry logic that re-issues it on failure, with a limit so it does not loop forever. With RxJS use `retry({ count, delay })` (or `retryWhen` in older code) so you can cap attempts and back off. With Promises write a small loop/recursive helper that catches, waits, and retries. Always retry only idempotent/safe requests (or when you know the failure was transient) and surface the final error after the limit.",
+      "examples": [
+        {
+          "title": "RxJS retry",
+          "code": "this.http.get('/api/data').pipe(\n  retry({ count: 2, delay: 500 }), // 1 initial + 2 retries\n  catchError(err => {\n    this.error.set('Failed after retries');\n    return EMPTY;\n  })\n).subscribe(data => this.data.set(data));",
+          "explanation": "Retries transient failures with a cap; final failure is handled explicitly."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-40",
+      "category": "javascript",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "Why do methods like splice() modify the original array, while map(), filter() and slice() do not?",
+      "answer": "JavaScript array methods fall into two groups: **mutating** methods change the original array in place, while **non-mutating** methods return a new array/value and leave the original untouched.\n\nMutating (change original): `push`, `pop`, `shift`, `unshift`, `splice`, `sort`, `reverse`, `fill`, `copyWithin`. These are convenient but dangerous when other code (or Angular change detection/state) still references the same array.\n\nNon-mutating (return new): `map`, `filter`, `reduce`, `slice`, `concat`, `flat`, `flatMap`, `find`, `some`, `every`, `includes`, `indexOf`, `join`, `toSorted`, `toReversed`, `toSpliced`, `with`. Use these when you need immutable updates.\n\nRule of thumb: in Angular/React state, prefer non-mutating methods (or copy first) so reference changes are visible and you avoid accidental side effects. Note `sort()`/`reverse()` mutate even though people expect a result - use `toSorted()`/`toReversed()` or `[...arr].sort()` when you need the original intact.",
+      "examples": [
+        {
+          "title": "Mutating vs non-mutating",
+          "code": "const arr = [3, 1, 2];\n\n// mutates original\nconst removed = arr.splice(1, 1); // arr is now [3, 2], removed is [1]\narr.push(4);   // arr is now [3, 2, 4]\narr.sort();    // arr is now [2, 3, 4]\n\n// non-mutating (original unchanged)\nconst nums = [1, 2, 3, 4];\nconst doubled = nums.map(n => n * 2);   // [2,4,6,8]\nconst evens = nums.filter(n => n % 2 === 0); // [2,4]\nconst middle = nums.slice(1, 3);         // [2,3]\nconsole.log(nums); // still [1, 2, 3, 4]",
+          "explanation": "splice/push/sort change the same array object; map/filter/slice create new arrays."
+        },
+        {
+          "title": "Safe immutable alternative",
+          "code": "const items = ['a', 'b', 'c', 'd'];\n\n// instead of splice (mutates)\n// items.splice(1, 1);\n\n// immutable remove\nconst withoutB = items.filter((_, i) => i !== 1);\n// or: const withoutB = items.toSpliced(1, 1);\n\n// instead of sort (mutates)\nconst sorted = [...items].sort();\n// or: const sorted = items.toSorted();\n\nconsole.log(items); // ['a','b','c','d']",
+          "explanation": "Copy-first or ES2023 copying methods preserve the original reference."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "js-41",
+      "category": "javascript",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is callback hell, and how do you avoid it?",
+      "answer": "**Callback hell** (the \"pyramid of doom\") is what happens when asynchronous operations are nested inside each other's callbacks. Each level adds indentation and mixes success handling, error handling and control flow, so the code becomes hard to read, test and debug. It was common before Promises/async-await.\n\nAvoid it by: returning and chaining Promises, using `async/await` for sequential async code, `Promise.all/allSettled` for parallel work, and RxJS operators (`switchMap`, `concatMap`, `catchError`, etc.) for event streams/cancellation in Angular. Keep each step a small named function instead of deep anonymous nesting, and always handle errors once at the right layer.",
+      "examples": [
+        {
+          "title": "Callback hell",
+          "code": "getUser(id, (err, user) => {\n  if (err) return handle(err);\n  getOrders(user.id, (err, orders) => {\n    if (err) return handle(err);\n    getShipment(orders[0].id, (err, shipment) => {\n      if (err) return handle(err);\n      render(user, orders, shipment);\n    });\n  });\n});",
+          "explanation": "Three levels of nesting, three error checks and control flow hidden in callbacks."
+        },
+        {
+          "title": "Promises / async-await flatten it",
+          "code": "async function load(id: string) {\n  const user = await getUser(id);\n  const orders = await getOrders(user.id);\n  const shipment = await getShipment(orders[0].id);\n  render(user, orders, shipment);\n}\n\nload(id).catch(handle);",
+          "explanation": "Same sequential flow, flat and with one error path."
+        },
+        {
+          "title": "RxJS in Angular",
+          "code": "this.route.paramMap.pipe(\n  map(p => p.get('id')!),\n  switchMap(id => this.api.getUser(id)),\n  switchMap(user => this.api.getOrders(user.id).pipe(\n    map(orders => ({ user, orders }))\n  )),\n  catchError(err => { this.error.set(err); return EMPTY; })\n).subscribe(({ user, orders }) => this.view.set({ user, orders }));",
+          "explanation": "Operators express sequencing, cancellation and errors instead of nested callbacks."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
     }
   ],
   "angular": [
@@ -1394,7 +1666,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "What is an HTTP interceptor and what are typical use cases?",
-      "answer": "An **interceptor** sits in the request/response pipeline and lets you transform a request or observe a response centrally, instead of repeating logic per call. Common uses: attaching an auth token header, global error handling and retries, logging, and loading indicators. In modern Angular it is implemented as a function returning next.handle(req) in the chain.",
+      "answer": "An **interceptor** sits in the request/response pipeline and lets you transform a request or observe a response centrally, instead of repeating logic per call. Common uses: attaching an auth token header, global error handling and retries, logging, and loading indicators. In modern Angular use functional interceptors with `provideHttpClient(withInterceptors([myInterceptor]))` (class-based `HTTP_INTERCEPTORS` is legacy). An interceptor is a function returning `next(req)` in the chain.",
       "examples": [
         {
           "title": "HTTP interceptor (function form)",
@@ -1715,7 +1987,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "How does change detection work in Angular with zone.js, and how does it work now without it? Walk through what happens from root to child when an event fires in a child.",
-      "answer": "**Change detection** is Angular asking 'did anything I rendered need to update?', and the mechanism differs by era. With zone.js: zone patches browser APIs (addEventListener, setTimeout, promises, XHR), and when any async task settles it notifies Angular, which runs change detection from the root component down to every leaf. Under the default strategy every component in the tree is visited and its template bindings compared by reference, re-rendering subtrees with new values.\n\nSo an event in a deeply nested child still triggers a full root-to-leaf pass, because zone only knows that something async happened, not where. In the zoneless era (the default since Angular 21) the framework does not patch globals. It tracks precise triggers - a signal a template reads being written, an input changing, a host or template listener firing, markForCheck(), or an attached view - and a scheduler runs change detection for exactly those components and their descendants, with OnPush as the default.\n\nThe traversal is still top-down from root to child, but only inside the subtree that actually changed; untouched branches are skipped entirely. The mental model: with zones it is 'check everything after any asynchronous work'; zoneless it is 'check the minimum subtree that something actually touched'.",
+      "answer": "**Change detection** is Angular asking 'did anything I rendered need to update?', and the mechanism differs by era. With zone.js: zone patches browser APIs (addEventListener, setTimeout, promises, XHR), and when any async task settles it notifies Angular, which runs change detection from the root component down to every leaf. Under the default strategy every component in the tree is visited and its template bindings compared by reference, re-rendering subtrees with new values.\n\nSo an event in a deeply nested child still triggers a full root-to-leaf pass, because zone only knows that something async happened, not where. In the zoneless era (the default since Angular 21) the framework does not patch globals. It tracks precise triggers - a signal a template reads being written, an input changing, a host or template listener firing, markForCheck(), or an attached view - and a scheduler runs change detection for exactly those components and their descendants, with OnPush as the default.\n\nThe traversal is still top-down from root to child, but only inside the subtree that actually changed; untouched branches are skipped entirely. The mental model: with zones it is 'check everything after any asynchronous work'; zoneless it is 'check the minimum subtree that something actually touched'.\n\nZoneless mode (`provideZonelessChangeDetection`) is the modern direction: CD is scheduled by signals, template events, async pipe, and explicit marks rather than Zone.js patching.",
       "examples": [
         {
           "title": "With zone.js: patch, then walk the whole tree",
@@ -1778,7 +2050,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "What are the Angular component lifecycle hooks, and how do they change in the signal-based era?",
-      "answer": "**Lifecycle hooks** are the calls Angular makes as a component is created, updated and torn down. Creation order: constructor (plain TypeScript, nothing bound yet), ngOnChanges (runs before ngOnInit and again on every decorated @Input change, handing you a SimpleChanges object of previous/current values), ngOnInit (once, after inputs resolve), ngDoCheck (every change detection pass, for custom checks), ngAfterContentInit and ngAfterContentChecked (projected content), ngAfterViewInit and ngAfterViewChecked (the component's own view), then ngOnDestroy (teardown, where manual subscriptions, listeners and timers must be unwound). The list is unchanged in the signal era; what changes is what you reach for.\n\nSignal inputs do not fire ngOnChanges - it is decorated-input only - so previous/current logic moves to an effect() that tracks the input. constructor becomes the natural place to set up signals, because input() signals are readable immediately and need no waiting pass. ngDoCheck and the ...Checked hooks exist for pain cases that rarely arise now, since a signal a template reads schedules *exactly* the update it needs. computed() replaces most derived-value bookkeeping, and the cleanup that used to live in ngOnDestroy is handled by DestroyRef and by effect() and afterRenderEffect() that dispose themselves with the **component**. So a modern component leans on computed/effect plus OnInit and OnDestroy, and the rest of the pipeline is mostly invisible.",
+      "answer": "**Lifecycle hooks** are the calls Angular makes as a component is created, updated and torn down. Creation order: constructor (plain TypeScript, nothing bound yet), ngOnChanges (runs before ngOnInit and again on every decorated @Input change, handing you a SimpleChanges object of previous/current values), ngOnInit (once, after inputs resolve), ngDoCheck (every change detection pass, for custom checks), ngAfterContentInit and ngAfterContentChecked (projected content), ngAfterViewInit and ngAfterViewChecked (the component's own view), then ngOnDestroy (teardown, where manual subscriptions, listeners and timers must be unwound). The list is unchanged in the signal era; what changes is what you reach for.\n\nSignal inputs do not fire ngOnChanges - it is decorated-input only - so previous/current logic moves to an effect() that tracks the input. constructor becomes the natural place to set up signals, because input() signals are readable immediately and need no waiting pass. ngDoCheck and the ...Checked hooks exist for pain cases that rarely arise now, since a signal a template reads schedules *exactly* the update it needs. computed() replaces most derived-value bookkeeping, and the cleanup that used to live in ngOnDestroy is handled by DestroyRef and by effect() and afterRenderEffect() that dispose themselves with the **component**. So a modern component leans on computed/effect plus OnInit and OnDestroy, and the rest of the pipeline is mostly invisible.\n\nFor one-off DOM/third-party library initialization after render (e.g. a DatePicker), prefer `afterNextRender`/`afterEveryRender` over `ngAfterViewInit` in modern Angular, especially with SSR/hydration in mind.",
       "examples": [
         {
           "title": "The lifecycle in order",
@@ -1799,7 +2071,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "What are the Angular route guards, with a small example of each?",
-      "answer": "**Route guards** are functions the router runs while resolving a navigation to decide whether it proceeds. The current API is functional: canActivate (may this route be entered - auth/access control), canActivateChild (same check for every child of a route, protecting a whole section), canMatch (participates in route matching, picking between several route objects for the same URL - feature flag or user type), canDeactivate (may we leave - unsaved changes), and resolve (prefetch data before the component renders; generally discouraged today, prefer loading after navigation with a loading state). Each guard returns boolean, a UrlTree to redirect, or an Observable/Promise of those.\n\nYou can list several guards on a route; they run in order and the first false or UrlTree stops navigation. The old class-based guards (CanActivate, CanActivateChild, CanDeactivate, Resolve - and CanLoad, removed in v15) still appear in legacy code; functional guards run inside the injection context, so inject() works directly and testing one is just calling a function.\n\nTwo things separate a senior answer from a list: guards are not a security boundary - they shape what the UI lets you do, while the server authorises every request regardless - and each piece owns one job. Guards decide whether navigation proceeds, resolvers (used sparingly, because they delay navigation) prepare data before activation, HTTP services own the calls, and interceptors own what is cross-cutting about them, such as the auth header and a standard error shape.",
+      "answer": "**Route guards** are functions the router runs while resolving a navigation to decide whether it proceeds. The current API is functional guards (`CanActivateFn`, `CanMatchFn`, etc.): canActivate (may this route be entered - auth/access control), canActivateChild (same check for every child of a route, protecting a whole section), canMatch (participates in route matching, picking between several route objects for the same URL - feature flag or user type), canDeactivate (may we leave - unsaved changes), and resolve (prefetch data before the component renders; generally discouraged today, prefer loading after navigation with a loading state). Each guard returns boolean, a UrlTree to redirect, or an Observable/Promise of those.\n\nYou can list several guards on a route; they run in order and the first false or UrlTree stops navigation. The old class-based guards (CanActivate, CanActivateChild, CanDeactivate, Resolve - and CanLoad, removed in v15) still appear in legacy code; functional guards run inside the injection context, so inject() works directly and testing one is just calling a function.\n\nTwo things separate a senior answer from a list: guards are not a security boundary - they shape what the UI lets you do, while the server authorises every request regardless - and each piece owns one job. Guards decide whether navigation proceeds, resolvers (used sparingly, because they delay navigation) prepare data before activation, HTTP services own the calls, and interceptors own what is cross-cutting about them, such as the auth header and a standard error shape.",
       "examples": [
         {
           "title": "canActivate, canMatch and canDeactivate",
@@ -1891,7 +2163,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "How does the NgRx Store work - actions, reducers, selectors and effects?",
-      "answer": "@ngrx/store is RxJS-powered global state management inspired by Redux, built around a single immutable state tree held by the Store service. Store is both an observer of state, via store.select(selector), and an observer of **actions**, via store.dispatch(action). There are four moving parts.\n\nActions are plain objects that describe unique events; createAction('[Source] Event') creates one and props<{...}>() attaches a typed payload. Reducers are pure, synchronous functions that take the current state and the latest action and return a new state - *never* a mutation - using createReducer(initialState, on(action, handler)) (or a switch statement in older code); every registered reducer receives every action, and each on() decides whether it cares. **Selectors** are pure, memoized functions that select, derive and compose slices: createFeatureSelector<T>('key') reads a feature slice and createSelector(...) composes it into a read model, returning the cached value while its inputs are unchanged.\n\nEffects are injectable RxJS streams (createEffect + ofType) that listen for actions and perform side effects such as HTTP or storage, then dispatch new actions on success or failure - reducers must stay pure, so impure work belongs here, not in a reducer. The flow is strictly one-directional: a component dispatches an action, reducers compute the next state, selectors emit the new slice to subscribers, and effects react to the same action stream and dispatch follow-up actions. When an action is dispatched it is always processed by the reducers first and then by the effects.\n\nState is registered with provideStore(reducers) and provideState('feature', reducer) in standalone apps, or StoreModule.forRoot / StoreModule.forFeature in NgModules, together with provideEffects / EffectsModule; because updates are immutable, a new reference signals change, which pairs well with OnPush and memoized selectors. In CQRS terms the reducers are the write model and the selectors the read model. For local or component state, prefer NgRx SignalStore and keep the global Store for app-wide state.",
+      "answer": "@ngrx/store is RxJS-powered global state management inspired by Redux, built around a single immutable state tree held by the Store service. Store is both an observer of state, via store.select(selector), and an observer of **actions**, via store.dispatch(action). There are four moving parts.\n\nActions are plain objects that describe unique events; createAction('[Source] Event') creates one and props<{...}>() attaches a typed payload. Reducers are pure, synchronous functions that take the current state and the latest action and return a new state - *never* a mutation - using createReducer(initialState, on(action, handler)) (or a switch statement in older code); every registered reducer receives every action, and each on() decides whether it cares. **Selectors** are pure, memoized functions that select, derive and compose slices: createFeatureSelector<T>('key') reads a feature slice and createSelector(...) composes it into a read model, returning the cached value while its inputs are unchanged.\n\nEffects are injectable RxJS streams (createEffect + ofType) that listen for actions and perform side effects such as HTTP or storage, then dispatch new actions on success or failure - reducers must stay pure, so impure work belongs here, not in a reducer. The flow is strictly one-directional: a component dispatches an action, reducers compute the next state, selectors emit the new slice to subscribers, and effects react to the same action stream and dispatch follow-up actions. When an action is dispatched it is always processed by the reducers first and then by the effects.\n\nState is registered with provideStore(reducers) and provideState('feature', reducer) in standalone apps, or StoreModule.forRoot / StoreModule.forFeature in NgModules, together with provideEffects / EffectsModule; because updates are immutable, a new reference signals change, which pairs well with OnPush and memoized selectors. In CQRS terms the reducers are the write model and the selectors the read model. For local or component state, prefer NgRx SignalStore and keep the global Store for app-wide state.\n\nAlso know NgRx Signal Store (`@ngrx/signals`) as a lighter signal-first alternative for local/feature state; classic Store is still common in large existing codebases.",
       "examples": [
         {
           "title": "Actions and a reducer",
@@ -2066,7 +2338,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "What testing setup does an Angular project get by default?",
-      "answer": "Historically the CLI scaffolded Karma as the runner and Jasmine as the assertion library: Karma launched a browser, reported results back, and specs used describe/it/expect with spies. Karma was deprecated in 2023 and from Angular 21 the default ng test runs Vitest through the builder, which keeps the familiar Jasmine-style API but runs fast in a DOM environment instead of driving a browser, and it is what this **project** uses. End-to-end is deliberately not chosen for you: Protractor reached end of life in 2023 and the CLI now asks you to pick from Playwright, Cypress, WebdriverIO, Puppeteer or Nightwatch.\n\nBeyond the tooling, the part of the answer that matters is how I write tests: exercise behaviour rather than implementation - create the fixture, set inputs with setInput, drive an event, then assert on what the user can see; fake services instead of hitting HTTP, using provideHttpClientTesting and the **testing** controller to verify the method, URL and body; and assert the failure path as well as the happy one, because the empty and error states are where the bugs hide. I would rather have ten tests that would fail if behaviour changed than fifty that only prove the framework works.",
+      "answer": "The default `ng test` runner changed: Karma was deprecated and from Angular 21 the default builder runs **Vitest** (fast, DOM-based, Jasmine-compatible API style in many setups) rather than launching a browser with Karma. Older projects may still use Karma/Jasmine or be configured for Jest; end-to-end is not bundled by default (Protractor is long gone) so teams pick Playwright/Cypress/WebdriverIO etc.\n\nWhatever the runner, write behaviour-focused tests: render the component, drive inputs/events, assert what the user sees; mock HTTP with `provideHttpClientTesting()`; cover error/empty states, not just the happy path.",
       "examples": [
         {
           "title": "A component test in the current default setup",
@@ -2133,6 +2405,405 @@
       ],
       "tags": [
         "MS"
+      ]
+    },
+    {
+      "id": "angular-57",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is the difference between ViewChild and ContentChild?",
+      "answer": "`viewChild()`/`@ViewChild` queries elements/components inside the component's own template (its view). `contentChild()`/`@ContentChild` queries projected content passed in by a parent via `ng-content`.\n\nTiming differs: view queries are available after the view is initialized (`ngAfterViewInit` / view queries signal); content queries after content is initialized (`ngAfterContentInit`). Use the signal forms (`viewChild`, `viewChildren`, `contentChild`) in modern Angular.",
+      "examples": [
+        {
+          "title": "View vs content query",
+          "code": "@Component({ selector:'app-card', template:`<ng-content/><div #footer></div>` })\nexport class Card {\n  footer = viewChild<ElementRef>('footer');   // own template\n  projected = contentChild('projected');        // projected content\n}",
+          "explanation": "ViewChild sees the card template; ContentChild sees what the parent projects in."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-58",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How can you dynamically load or create a component in modern Angular?",
+      "answer": "Use `ViewContainerRef.createComponent()` (or the `NgComponentOutlet` directive) — no `ComponentFactoryResolver` (removed). For lazy loading, import the component dynamically and create it: `const { MyCmp } = await import('./my.cmp'); this.vcr.createComponent(MyCmp);`. You can pass inputs via `setInput` and read outputs by subscribing.\n\nFor route-level lazy loading prefer `loadComponent`. For conditional heavy UI prefer `@defer` which lazily loads and renders declaratively.",
+      "examples": [
+        {
+          "title": "Dynamic create",
+          "code": "@Component({ template: `<ng-container #host/>` })\nexport class Host {\n  vcr = viewChild.required('host', { read: ViewContainerRef });\n  async load() {\n    const { Dialog } = await import('./dialog.component');\n    const ref = this.vcr().createComponent(Dialog);\n    ref.setInput('title', 'Hello');\n  }\n}",
+          "explanation": "createComponent renders a component at a ViewContainerRef; dynamic import enables code-splitting."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-59",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is NgZone, and how does Angular know a change detection run is needed?",
+      "answer": "`NgZone` is Angular's service around Zone.js. Zone.js patches async APIs (setTimeout, Promises, DOM events, XHR) so Angular is notified when async work completes; Angular then runs change detection (in the default/Zone mode). `ApplicationRef.tick()` is the actual CD trigger.\n\nYou can run work outside Angular to avoid unnecessary CD with `ngZone.runOutsideAngular(() => ...)` (useful for high-frequency timers/scroll/animation), then re-enter with `ngZone.run(...)` when UI must update. In zoneless mode (signals-based), CD is driven by signal notifications / explicit marks instead of Zone.js.",
+      "examples": [
+        {
+          "title": "Run noisy work outside Angular",
+          "code": "constructor(private zone: NgZone) {}\nngOnInit(){\n  this.zone.runOutsideAngular(() => {\n    setInterval(() => this.tick(), 1000); // no global CD each tick\n  });\n}\nupdateUI(){ this.zone.run(() => this.value.set(Date.now())); }",
+          "explanation": "Avoids triggering change detection for every interval tick."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-60",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "An OnPush component receives the same object reference after its parent mutates a property. Why might the UI not update?",
+      "answer": "With `ChangeDetectionStrategy.OnPush`, Angular skips checking a component unless its inputs get a **new reference**, an event originates from it, an async pipe emits, a signal it reads changes, or CD is triggered manually. Mutating a property on the same object keeps the reference identical, so OnPush does not see a change.\n\nFix by treating inputs as immutable (pass a new object/array), or by emitting an observable/signal change. Manual `markForCheck()`/`detectChanges()` is a last resort when you do not own the mutation.",
+      "examples": [
+        {
+          "title": "Mutation vs new reference",
+          "code": "// parent mutates (OnPush child may NOT update)\nthis.user.name = 'New';\n\n// immutable update (OnPush child updates)\nthis.user = { ...this.user, name: 'New' };",
+          "explanation": "OnPush compares input references, not deep object equality."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-61",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "Which ChangeDetectorRef method would you use, and when?",
+      "answer": "`markForCheck()` marks the component and its ancestors for checking on the next CD cycle — safe and preferred when an async event happened outside Angular's awareness but you want normal CD. `detectChanges()` runs CD immediately for this component and its children — use when you need an immediate synchronous update (e.g. after `runOutsideAngular` work). `detach()`/`reattach()` control whether the subtree is checked at all (advanced perf). `checkNoChanges()` is a dev-mode verification.\n\nIn modern signal-driven code you rarely need these; signals/async pipe mark correctly. Reach for them for manual/zone-less integrations or OnPush edge cases.",
+      "examples": [
+        {
+          "title": "Manual mark",
+          "code": "constructor(private cdr: ChangeDetectorRef, private zone: NgZone) {}\nngOnInit(){\n  this.zone.runOutsideAngular(() => externalLib.on('data', v => {\n    this.data = v;\n    this.cdr.markForCheck(); // schedule check safely\n  }));\n}",
+          "explanation": "markForCheck cooperates with the CD cycle; detectChanges forces an immediate run."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-62",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How is `track` in @for different from `trackBy` in *ngFor, and why is tracking required?",
+      "answer": "`@for` (new control flow) requires a `track` expression so Angular can identify items across renders and reuse/move DOM nodes instead of recreating them. It takes an expression (`track item.id`) evaluated per item. `*ngFor` used `trackBy` (a function) and tracking was optional (defaulted to object identity) — which often caused unnecessary DOM churn.\n\nUse a stable unique business key (id). Avoid tracking by array index when items can be inserted/removed/reordered, because index-based identity breaks state/animations and causes wrong reuse.",
+      "examples": [
+        {
+          "title": "Modern @for",
+          "code": "@for (user of users(); track user.id) {\n  <app-user-row [user]=\"user\" />\n} @empty {\n  <p>No users</p>\n}\n\n<!-- legacy -->\n<li *ngFor=\"let user of users; trackBy: trackById\">...</li>",
+          "explanation": "track is mandatory in @for and uses an inline expression; trackBy was a function in *ngFor."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-63",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "In a banking app, card numbers should show only the last 4 digits with the rest masked. How would you implement this?",
+      "answer": "Create a pure pipe (or a small utility) that formats the value for display without mutating the original data. Keep the full value in state; only mask at render time. Handle short/empty inputs safely and never log the full number.\n\nA pipe keeps templates clean and reusable; for sensitive data also avoid putting the full number in DOM attributes or telemetry.",
+      "examples": [
+        {
+          "title": "Mask pipe",
+          "code": "@Pipe({ name: 'maskCard', standalone: true })\nexport class MaskCardPipe implements PipeTransform {\n  transform(value: string | null | undefined, visible = 4): string {\n    if (!value) return '';\n    const digits = value.replace(/\\D/g, '');\n    return digits.length <= visible ? digits : '**** **** **** ' + digits.slice(-visible);\n  }\n}\n// {{ card.number | maskCard }}",
+          "explanation": "Pure formatting at the view layer; original data remains intact."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-64",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How would you build a custom directive that restricts special characters in an input field?",
+      "answer": "Create an attribute directive that listens to `input`/`keydown`/`paste` and sanitises the value against an allowed pattern. For reactive forms prefer a `ControlValueAccessor`-aware approach or update the control value; for simple cases handle the native input event and prevent/clean invalid characters. Also validate on the form control (validator) because UI restrictions can be bypassed.\n\nKeep the rule configurable via an input (regex/allow list).",
+      "examples": [
+        {
+          "title": "Restrict directive",
+          "code": "@Directive({ selector: '[appAllowChars]', standalone: true })\nexport class AllowCharsDirective {\n  allow = input(/^[a-zA-Z0-9 ]*$/ , { alias: 'appAllowChars' });\n  @HostListener('input', ['$event']) onInput(e: Event) {\n    const el = e.target as HTMLInputElement;\n    const cleaned = [...el.value].filter(c => this.allow().test(c)).join('');\n    if (cleaned !== el.value) el.value = cleaned;\n  }\n}\n// <input [appAllowChars]=\"/^[a-zA-Z0-9]*$/\" />",
+          "explanation": "Sanitises input in the UI; pair with a validator for real enforcement."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-65",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is the difference between template-driven and reactive forms, and when would you use setValue vs patchValue?",
+      "answer": "**Template-driven** forms are declared in the template (`ngModel`, `required`) — simple, quick, less explicit structure; harder to scale/test for complex dynamic forms. **Reactive** forms are defined in code (`FormGroup`, `FormControl`, validators) — explicit, testable, good for dynamic/complex validation and value streams.\n\n`setValue()` requires a value for **every** control in the group and errors if missing/extra keys. `patchValue()` updates only the provided subset. Use `setValue` when you mean to fully replace the form state; use `patchValue` for partial updates.",
+      "examples": [
+        {
+          "title": "setValue vs patchValue",
+          "code": "form = new FormGroup({\n  name: new FormControl(''),\n  email: new FormControl('')\n});\nthis.form.setValue({ name: 'A', email: 'a@x.com' }); // must include all\nthis.form.patchValue({ name: 'A' }); // partial ok",
+          "explanation": "setValue is strict/full; patchValue is partial."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-66",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you preload selected lazy-loaded routes in Angular?",
+      "answer": "Configure the router with a preloading strategy. `PreloadAllModules` preloads all lazy routes after initial load. For selective preloading, implement a custom `PreloadingStrategy` that checks route data (e.g. `data: { preload: true }`) and returns `load()` or `of(null)`. You can also use more advanced strategies (network-idle, on-hover/intent) with a custom trigger.\n\nThis keeps initial bundle small while making likely-next routes instant.",
+      "examples": [
+        {
+          "title": "Selective preloading",
+          "code": "export class SelectivePreload implements PreloadingStrategy {\n  preload(route: Route, load: () => Observable<any>) {\n    return route.data?.['preload'] ? load() : of(null);\n  }\n}\nprovideRouter(routes, withPreloading(SelectivePreload));\n// { path: 'reports', loadComponent: ..., data: { preload: true } }",
+          "explanation": "Only routes marked preload are fetched in the background."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-67",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "A regular user can open a restricted admin URL directly. What should Angular route guards handle, and what must the backend enforce?",
+      "answer": "Angular guards are a **UX/navigation** control: they prevent accidental navigation, hide/redirect unauthorised routes, and improve experience. They are not security because the client can be bypassed (direct API calls, modified JS, disabled guards).\n\nThe backend must enforce authorisation on every protected API/operation (validate identity + roles/permissions server-side) and return 401/403. The UI should handle 403 gracefully. Defence in depth: guard for UX, backend for real security.",
+      "examples": [
+        {
+          "title": "Guard + server truth",
+          "code": "canMatch: [() => auth.hasRole('admin') ? true : router.createUrlTree(['/forbidden'])]\n// server: still checks role on GET /api/admin/* and returns 403 if missing",
+          "explanation": "Guard stops normal navigation; server stops actual data access."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-68",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you pass data during navigation in Angular?",
+      "answer": "Common options: route params (`/users/:id`) for identity, query params for filter/shareable state (`?tab=2&page=1`), route `data` for static config, and a shared service/signal/store for richer ephemeral state. You can also use `router.navigate(['...'], { state: { ... } })` to pass navigation state (read via `history.state`) — useful for one-off transient data but lost on full refresh.\n\nPrefer URL params for anything that should survive refresh/deep-linking; avoid overloading navigation state for canonical data.",
+      "examples": [
+        {
+          "title": "Params and navigation state",
+          "code": "this.router.navigate(['/orders', id], { queryParams: { tab: 'items' } });\n// read\nid = this.route.snapshot.paramMap.get('id');\ntab = this.route.snapshot.queryParamMap.get('tab');\n\n// transient state\nthis.router.navigateByUrl('/checkout', { state: { fromCart: true } });",
+          "explanation": "Use URL for shareable/reload-safe state; navigation state for transient hints."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-69",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "Where should you store a JWT, and how do you restore auth state after a page refresh?",
+      "answer": "Storage choice is a trade-off. **Memory** is safest from XSS persistence but lost on refresh. **localStorage** persists across tabs/refresh but is readable by JS (XSS risk). **sessionStorage** is per-tab. **HttpOnly secure cookie** is not readable by JS (better for XSS) but needs CSRF protection. Many apps use an in-memory access token + refresh token in an HttpOnly cookie.\n\nOn refresh: bootstrap an auth check — read token (if stored), validate/refresh via API, then set user state. Never trust client-only claims for authorization; server validates the token. Store minimal data, clear on logout, and handle expired tokens with a refresh flow.",
+      "examples": [
+        {
+          "title": "Restore on startup",
+          "code": "// app init\nbootstrapAuth() {\n  return this.http.post<User>('/api/auth/refresh', {}).pipe(\n    tap(user => this.user.set(user)),\n    catchError(() => { this.user.set(null); return of(null); })\n  );\n}\n// provideAppInitializer(() => bootstrapAuth())",
+          "explanation": "Refresh endpoint uses HttpOnly cookie to restore session safely."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-70",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "Users click submit repeatedly while a slow API call is in flight, creating duplicate records. How do you prevent it?",
+      "answer": "Defend at multiple layers. UI: disable the submit button / show loading immediately based on a pending state. Stream level: use `exhaustMap` to ignore new submit triggers while one is in flight (or `finalize` to re-enable). Network/server: make the operation idempotent with an idempotency key so retries/duplicates don't create extra records.\n\nUI-only protection is not enough (double events, multiple tabs, retries) — server-side idempotency is the real safety net.",
+      "examples": [
+        {
+          "title": "exhaustMap + loading",
+          "code": "submit$ = new Subject<FormValue>();\nsaving = signal(false);\nngOnInit(){\n  this.submit$.pipe(\n    tap(() => this.saving.set(true)),\n    exhaustMap(v => this.api.create(v).pipe(finalize(() => this.saving.set(false)))),\n    takeUntilDestroyed(this.destroyRef)\n  ).subscribe();\n}\n// <button [disabled]=\"saving()\" (click)=\"submit$.next(form.value)\">Save</button>",
+          "explanation": "exhaustMap drops extra clicks while the request is pending; button disables too."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-71",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "A table has filters and the user opens a details page. When they return, filters and results should still be there. How do you implement this?",
+      "answer": "Persist the filter state in a place that survives navigation. Best options: encode filters in the URL query params (shareable, survives refresh/back) and restore them on init; or keep state in a shared service/store that outlives the list component. For cached results, keep the last response in a service/store keyed by filters.\n\nOn return, read params/state, restore form controls, and reuse cached data if valid; otherwise refetch. Avoid storing large volatile data only in component local state since it is destroyed on navigation.",
+      "examples": [
+        {
+          "title": "URL-backed filters",
+          "code": "// write\nthis.router.navigate([], { queryParams: { q, page }, queryParamsHandling: 'merge' });\n// restore\nconst { q, page } = this.route.snapshot.queryParams;\nthis.form.patchValue({ q: q ?? '', page: +(page ?? 1) });",
+          "explanation": "Query params make filter state survive navigation, refresh and sharing."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-72",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "Rapid filter changes cause outdated results to appear. How do you keep the URL, API request and displayed results in sync?",
+      "answer": "Treat the filter input as a single source of truth and model requests as a stream: `debounceTime` to wait for typing, `distinctUntilChanged` to skip same values, `switchMap` to cancel in-flight requests for stale filters. Update the URL (query params) from the same state, and render only the latest successful response.\n\nThis prevents race conditions where an older, slower response arrives after a newer one. Also handle empty/error states and keep loading tied to the active request.",
+      "examples": [
+        {
+          "title": "Latest-wins filter stream",
+          "code": "results = toSignal(this.filters.valueChanges.pipe(\n  debounceTime(300),\n  map(f => ({ ...f, q: f.q.trim() })),\n  distinctUntilChanged((a,b)=>JSON.stringify(a)===JSON.stringify(b)),\n  tap(f => this.router.navigate([], { queryParams: f, replaceUrl: true })),\n  switchMap(f => this.api.search(f).pipe(catchError(() => of([]))))\n), { initialValue: [] });",
+          "explanation": "switchMap cancels stale requests so old responses cannot overwrite new ones."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-73",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you persist data in an Angular app (localStorage, sessionStorage, IndexedDB, store, backend)?",
+      "answer": "Pick storage by lifetime, size and sensitivity. **Component/service memory**: fastest, lost on refresh. **sessionStorage**: per tab, cleared when tab closes. **localStorage**: small key/value, persists across refresh/tabs, synchronous, JS-readable (not for secrets). **IndexedDB**: larger structured/offline data, async. **NgRx/store**: in-memory app state; can be persisted to storage with meta-reducers carefully. **Backend**: source of truth for shared/audited data.\n\nFor auth tokens prefer HttpOnly cookies or memory+refresh; never store sensitive secrets in localStorage. Version persisted schemas and handle migration/clear on logout.",
+      "examples": [
+        {
+          "title": "Simple persistence wrapper",
+          "code": "save(key: string, value: unknown) { localStorage.setItem(key, JSON.stringify(value)); }\nload<T>(key: string): T | null {\n  const raw = localStorage.getItem(key);\n  return raw ? JSON.parse(raw) as T : null;\n}",
+          "explanation": "Wrap storage access so you can swap/guard/ version it centrally."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-74",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How would you mock API responses when the backend is not ready, and can interceptors be used?",
+      "answer": "Options: use a mock server (json-server, MSW, WireMock), static JSON assets served locally, Angular proxy + stub backend, or an **HTTP interceptor** that returns canned `HttpResponse` objects for matching URLs. Interceptors are convenient for quick local mocking but should be clearly dev-only and easy to remove.\n\nFor tests, prefer `HttpClientTestingModule`/`provideHttpClientTesting()` and mock services. Keep mocks aligned with the real contract (types/OpenAPI) so integration does not break later.",
+      "examples": [
+        {
+          "title": "Mocking interceptor (dev only)",
+          "code": "export const mockInterceptor: HttpInterceptorFn = (req, next) => {\n  if (req.url.endsWith('/api/users')) {\n    return of(new HttpResponse({ status: 200, body: [{ id: 1, name: 'A' }] }));\n  }\n  return next(req);\n};",
+          "explanation": "Return a fake HttpResponse for known endpoints; fall through otherwise."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-75",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "If the user permissions API is slow, how do you handle access to routes and UI features?",
+      "answer": "Avoid flashing protected content. Show a loading/neutral state while permissions resolve, then render/enable features based on the resolved role. For routing, use a guard/resolver that waits for permissions (with timeout/fallback) and redirects to a safe page on failure. Cache permissions for the session and refresh when needed.\n\nAlso enforce on the backend — the UI gate is only for UX. If permissions are critical, fail closed (deny by default) rather than open.",
+      "examples": [
+        {
+          "title": "Fail-closed guard",
+          "code": "canActivate: [() => {\n  const auth = inject(AuthStore);\n  return auth.permissionsLoaded$.pipe(\n    filter(Boolean), take(1),\n    map(() => auth.has('reports:view') ? true : router.createUrlTree(['/home']))\n  );\n}]",
+          "explanation": "Wait for permissions, then allow/redirect; default is no access until known."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-76",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How would you plan a PrimeNG to Angular Material migration without disrupting sprints?",
+      "answer": "Do it incrementally, not a big-bang rewrite. Inventory PrimeNG usage (components, themes, overrides), map each to Material/CDK equivalents, and identify gaps. Build a small design-system layer/wrappers so screens depend on your app components, not the library directly.\n\nMigrate by feature/route behind flags or branch-by-abstraction: introduce Material alongside PrimeNG, convert one slice at a time, keep visual regression/tests. Run both styles only during transition with scoped styles. Plan for forms, tables, dialogs, and theme tokens. Keep a rollback path and track parity in a checklist per sprint.",
+      "examples": [
+        {
+          "title": "Strangler approach",
+          "code": "// wrapper hides library choice\n<app-date-picker formControlName=\"date\" />\n// internally swap p-calendar -> mat-datepicker over time",
+          "explanation": "Wrappers reduce churn and let you migrate screen by screen."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "angular-77",
+      "category": "angular",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How would you divide a large Angular application into feature domains and prevent shared-code sprawl?",
+      "answer": "Organise by **feature/domain** (orders, billing, admin) with clear boundaries: each feature owns its routes, components, state, and services. Share only truly cross-cutting code via a small `shared` (UI primitives/pipes) and `core` (singleton services, auth, interceptors, config) — both with strict rules.\n\nEnforce boundaries with lint rules/import constraints (Nx module boundaries or ESLint), use standalone APIs and lazy-loaded feature routes, keep feature-to-feature imports forbidden (communicate via routed params, events, or a defined API). Prefer duplicating small code over premature shared abstractions.",
+      "examples": [
+        {
+          "title": "Boundary rule of thumb",
+          "code": "features/\n  orders/ (routes, pages, data-access)\n  billing/\nshared/ (ui, pipes)  <-- no business logic\ncore/   (auth, http, config) <-- singletons\n// lint: features/orders cannot import features/billing",
+          "explanation": "Domain folders + lint-enforced imports prevent a \"shared\" dumping ground."
+        }
+      ],
+      "tags": [
+        "NEW"
       ]
     }
   ],
@@ -2525,12 +3196,12 @@
       "scenarioBased": true,
       "isMarked": false,
       "question": "A Material table with 500+ rows plus filtering and sorting is slow. How do you diagnose and fix it?",
-      "answer": "Measure first: open DevTools Performance while interacting, and look at how much time is script versus rendering, and how many DOM nodes exist. The usual causes are too many rows in the DOM, a filter or sort running on every change-detection cycle, and identity churn destroying and rebuilding rows. The fixes map one to one: render only visible rows with CdkVirtualScrollViewport and cdkVirtualFor, keep components OnPush, treat filter and sort as a debounced stream with switchMap so rapid typing collapses into one operation, give rows a stable trackBy so unchanged nodes are reused, and cache the comparator instead of allocating one per cycle.\n\nPast roughly 10k rows, filter and sort on the server and virtualize the results.",
+      "answer": "Measure first: open DevTools Performance while interacting, and look at how much time is script versus rendering, and how many DOM nodes exist. The usual causes are too many rows in the DOM, a filter or sort running on every change-detection cycle, and identity churn destroying and rebuilding rows. The fixes map one to one: render only visible rows with CdkVirtualScrollViewport and cdkVirtualFor, keep components OnPush, treat filter and sort as a debounced stream with switchMap so rapid typing collapses into one operation, give rows a stable track key in @for (or trackBy with *cdkVirtualFor in legacy code) so unchanged nodes are reused, and cache the comparator instead of allocating one per cycle.\n\nPast roughly 10k rows, filter and sort on the server and virtualize the results.",
       "examples": [
         {
           "title": "Virtual scroll - only the visible rows exist",
-          "code": "<cdk-virtual-scroll-viewport itemSize=\"48\" class=\"h-96\">\n  <div *cdkVirtualFor=\"let row of rows(); trackBy: trackId\"\n       class=\"row\">\n    {{ row.name }} — {{ row.amount }}\n  </div>\n</cdk-virtual-scroll-viewport>\n\ntrackId = (_: number, r: Row) => r.id;   // stable identity",
-          "explanation": "500 rows become ~10 DOM nodes; trackBy lets Angular reuse nodes across sort and filter."
+          "code": "<cdk-virtual-scroll-viewport itemSize=\"48\" class=\"h-96\">\n  @for (row of rows(); track row.id) {\n    <div class=\"row\">{{ row.name }} — {{ row.amount }}</div>\n  }\n</cdk-virtual-scroll-viewport>",
+          "explanation": "500 rows become ~10 DOM nodes; the track key lets Angular reuse nodes across sort and filter (use trackBy only in legacy *ngFor/*cdkVirtualFor code)."
         },
         {
           "title": "Filter and sort as a debounced stream",
@@ -2612,6 +3283,158 @@
           "code": "// before: a method in the template runs on every change detection cycle\n<p>{{ visibleCount() }} shown</p>\n<app-chart [data]=\"chartData()\"></app-chart>   // heavy library, eager\n\n// after: a computed derives once per input change, not once per cycle\nreadonly filter = signal('');\nreadonly visible = computed(() =>\n  this.all().filter((p) => p.name.includes(this.filter().toLowerCase())),\n);\n\n<p>{{ visible().length }} shown</p>\n\n@defer (on viewport) {\n  <app-chart [data]=\"visible()\" />\n} @placeholder {\n  <div class=\"chart-skeleton\"></div>\n}",
           "explanation": "The template method was re-evaluated on every change detection cycle, while a computed re-evaluates only when its signal inputs change. Deferring the chart with a dynamic import takes the charting library out of the initial bundle - the 'unused JavaScript' Lighthouse reported - and the placeholder keeps the layout from shifting when it finally loads."
         }
+      ]
+    },
+    {
+      "id": "performance-28",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How do you identify and fix memory leaks in an Angular application?",
+      "answer": "Look for growing heap over repeated navigation/actions. Use Chrome DevTools Memory: take heap snapshots before/after an action, compare detached DOM nodes and retained objects; use Performance monitor for JS heap/DOM nodes over time. Common Angular causes: unsubscribed subscriptions, event listeners/timers not cleaned, closures capturing components, stale caches.\n\nFix: async pipe or `takeUntilDestroyed()`, clean up listeners/timers in destroy, avoid retaining component refs in singletons, use weak refs/caches with eviction when appropriate. Verify by repeating the scenario and confirming heap stabilises and detached nodes drop.",
+      "examples": [
+        {
+          "title": "Check and fix",
+          "code": "// leak\nthis.sub = interval(1000).subscribe(...);\n// fix\ninterval(1000).pipe(takeUntilDestroyed()).subscribe(...);\n// also remove manual listeners\nngOnDestroy(){ window.removeEventListener('resize', this.onResize); }",
+          "explanation": "Tie every long-lived resource to component lifetime and re-measure."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-29",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "A dashboard gets slower every time you revisit it. How do you diagnose whether it is a subscription leak, expensive rendering, or repeated HTTP calls?",
+      "answer": "Reproduce the revisit loop and measure each hypothesis. **Subscription leak**: heap snapshots/Performance monitor show heap and listener count climbing; logs fire multiple times per event. **Repeated HTTP calls**: Network tab shows duplicate requests on each visit (missing cache/shareReplay/cancellation). **Expensive rendering**: Performance panel shows long scripting/layout/paint on navigation; Angular DevTools profiler shows heavy CD/components.\n\nFix the confirmed cause: teardown subscriptions (`takeUntilDestroyed`/async pipe), cache/share or cancel requests (`shareReplay`, `switchMap`), reduce rendering (OnPush, track keys, virtual scroll, avoid heavy template functions). Confirm by comparing before/after metrics.",
+      "examples": [
+        {
+          "title": "Narrowing it down",
+          "code": "// network: same call N times after N visits => missing teardown/cache\nthis.data$ = this.http.get('/api/data').pipe(shareReplay(1));\n// leak: handler count grows => not unsubscribed\n// render: long tasks in profiler => optimise template/CD",
+          "explanation": "Use evidence per symptom instead of guessing."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-30",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "A production-only performance regression appears after a release. How do you investigate it?",
+      "answer": "Start with what changed (diff, feature flags, deps). Confirm with **real-user metrics** (RUM: LCP/INP/CLS, long tasks, JS errors, route timings) to see scope/affected browsers/devices. Reproduce on a production build locally (`ng build` + serve) because dev mode behaves differently.\n\nUse browser Performance profiler, network waterfall, and Angular DevTools profiler; compare against last good build. Check bundle size/source-map explorer for regressions, third-party scripts, and cache/header changes. Roll back or flag off if severe, then land a measured fix and monitor RUM after deploy.",
+      "examples": [
+        {
+          "title": "What to compare",
+          "code": "// compare bundles\nnpx ng build --configuration=production --stats-json\nnpx source-map-explorer dist/**/main*.js\n// compare RUM metrics (LCP/INP/CLS) before vs after release",
+          "explanation": "Production build + RUM + bundle diff gives a concrete regression signal."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-31",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "A small feature adds 700 KB to the initial bundle. How do you identify the cause and prove you fixed it?",
+      "answer": "Measure with build stats and a bundle analyser (source-map-explorer, webpack-bundle-analyzer/esbuild analyze). Compare before/after `ng build` output and inspect which dependency/chunk grew. Common causes: eagerly importing a large lib, importing a whole icon/chart/date library, or pulling a route into the initial bundle.\n\nFix by lazy loading the feature/route (`loadComponent`), using deep imports/tree-shakable entry points, replacing heavy deps, or moving to dynamic import behind interaction. Verify by rebuilding, comparing initial bundle size, and checking the network waterfall that the chunk loads on demand.",
+      "examples": [
+        {
+          "title": "Find and defer",
+          "code": "// before: eager import pulls lib into main\nimport { Chart } from 'big-chart';\n\n// after: load on demand\nasync showChart(){\n  const { Chart } = await import('big-chart');\n  new Chart(...);\n}\n// or lazy route: loadComponent: () => import('./reports.page')",
+          "explanation": "The heavy code moves to a separate chunk loaded only when needed."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-32",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "When would you choose pagination, virtual scrolling, server-side filtering, or incremental rendering for large datasets?",
+      "answer": "**Pagination**: best for ordered datasets where users browse pages (tables, admin lists); predictable memory and easy server-side filtering/sorting. **Virtual scrolling**: when users scroll long lists but need fast in-page browsing; renders only visible rows (CDK virtual scroll) but DOM state and accessibility need care. **Server-side filtering/sorting**: when data is too large to ship/filter on client or must be authoritative. **Incremental rendering**: chunk work (`@defer`, requestIdleCallback-style scheduling) when rendering is expensive but data is local.\n\nOften combine: server-side page/filter + virtual scroll within page. Choose based on data size, interaction pattern, and network/CPU cost.",
+      "examples": [
+        {
+          "title": "Decision",
+          "code": "// 500 rows in memory -> virtual scroll + client filter\n// 500k rows -> server-side pagination/filter/sort + small page\n<cdk-virtual-scroll-viewport itemSize=\"48\"> ... </cdk-virtual-scroll-viewport>",
+          "explanation": "Match the technique to where the cost is (DOM, network, or CPU)."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-33",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How do you run an API call alongside a timer showing seconds while keeping change detection efficient?",
+      "answer": "Run the timer outside Angular so each tick does not trigger global change detection, and update the UI only when needed. Use `NgZone.runOutsideAngular` for `setInterval`/`requestAnimationFrame`, then re-enter with `run` or update a signal when the displayed value changes. Alternatively model the timer as an observable (`interval`) and bind with async pipe/signals.\n\nKeep the API call independent (switchMap/forkJoin as appropriate). In zoneless/signal apps, updating a signal updates only dependents; still avoid unnecessary high-frequency work.",
+      "examples": [
+        {
+          "title": "Timer outside Angular",
+          "code": "seconds = signal(0);\nconstructor(private zone: NgZone, private http: HttpClient){}\nngOnInit(){\n  this.http.get('/api/data').subscribe(d => this.data.set(d));\n  this.zone.runOutsideAngular(() => {\n    this.timer = setInterval(() => this.zone.run(() => this.seconds.update(s=>s+1)), 1000);\n  });\n}\nngOnDestroy(){ clearInterval(this.timer); }",
+          "explanation": "API runs normally; timer ticks do not force whole-app CD unnecessarily."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-34",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "After deployment, users with old browsers or cached versions do not see the new changes. Why, and how do you fix it?",
+      "answer": "Usually because assets are cached aggressively (service worker, CDN/browser cache) and old `index.html` or hashed chunks are mismatched. A service worker may keep serving an old app shell; long cache headers on non-hashed files also cause staleness.\n\nFix: use content-hashed filenames for JS/CSS, keep `index.html` no-cache/short-cache, configure service worker update strategy (`registerWhenStable`/version checks) and prompt/reload on new version, invalidate CDN cache on deploy, and ensure deploy is atomic (all files uploaded). For old browsers, check supported targets/polyfills and show an unsupported-browser message.",
+      "examples": [
+        {
+          "title": "Service worker update prompt",
+          "code": "// Angular SwUpdate\nconstructor(updates: SwUpdate){\n  updates.versionUpdates.subscribe(e => {\n    if (e.type === 'VERSION_READY' && confirm('New version available. Reload?')) {\n      location.reload();\n    }\n  });\n}",
+          "explanation": "Detect a new app version and reload to pick up fresh assets."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "performance-35",
+      "category": "performance",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How would you debug an Angular application in general?",
+      "answer": "Reproduce the issue and isolate scope. Use **Angular DevTools** for component tree, state, profiler and change detection. Browser DevTools: Console for errors, Network for API/timing/cache, Sources for breakpoints/source maps, Performance for long tasks, Application for storage/service worker. Check RxJS streams with tap/logging and verify subscriptions.\n\nFor state bugs inspect inputs/outputs/store; for rendering use CD profiler and OnPush rules; for build/runtime config check environments and network headers. Write a failing test once the cause is known to prevent regression.",
+      "examples": [
+        {
+          "title": "Debug checklist",
+          "code": "// quick probes\nconsole.log('state', this.form.value);\nthis.api.get().pipe(tap(console.log)).subscribe();\n// Angular DevTools -> Components/Profiler\n// Network -> status, payload, caching, CORS",
+          "explanation": "Pick the tool based on symptom: data, rendering, network, or lifecycle."
+        }
+      ],
+      "tags": [
+        "NEW"
       ]
     }
   ],
@@ -2879,6 +3702,202 @@
       "tags": [
         "NEW"
       ]
+    },
+    {
+      "id": "rxjs-14",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What are the key differences between Promises, Observables and Signals?",
+      "answer": "**Promise**: one async value, eager, not cancellable, settles once (resolve/reject). Good for single async results.\n\n**Observable**: a lazy stream of zero-to-many values over time, cancellable (unsubscribe), composable with operators (map/filter/retry/switchMap). Good for events, HTTP, websockets, complex async flows.\n\n**Signal**: a synchronous holder of a current value with fine-grained reactive tracking (reads in templates/computeds create dependencies). Not a stream and not async by itself; no operators. Good for local/UI state and derived state.\n\nRule of thumb: Promise for one-shot async, Observable for async streams/composition, Signal for synchronous state and derived values. In Angular they interop (`toSignal`, `toObservable`, async pipe).",
+      "examples": [
+        {
+          "title": "Side by side",
+          "code": "const p = fetch('/api');          // Promise: one value\nconst o$ = this.http.get('/api'); // Observable: lazy, cancellable\nconst count = signal(0);          // Signal: sync current value\nconst double = computed(() => count() * 2);",
+          "explanation": "Different tools for single async, streams, and sync reactive state."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-15",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "A PR uses switchMap to save each edit to an order. Would you approve it? What if every edit must be saved sequentially?",
+      "answer": "I would not approve `switchMap` for saving edits. `switchMap` cancels the previous in-flight request when a new value arrives, so rapid edits can drop earlier saves and the server may end up missing intermediate updates — the opposite of \"save each edit\".\n\nIf only the latest draft matters (e.g. an autosave where the last state wins), `switchMap` or `exhaustMap` may be fine. If **every** edit must be persisted in order, use `concatMap` (queues requests, preserves order, waits for each to complete). If they can run in parallel and order doesn't matter, use `mergeMap`. Pick the operator based on the correctness requirement, not convenience.",
+      "examples": [
+        {
+          "title": "Save-every-edit safely",
+          "code": "this.edits$.pipe(\n  concatMap(edit => this.api.saveOrder(edit)), // queues, preserves order\n  takeUntilDestroyed(this.destroyRef)\n).subscribe();\n\n// latest-wins autosave instead:\n// switchMap(edit => this.api.saveOrder(edit))",
+          "explanation": "concatMap guarantees no edit is dropped and order is preserved."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-16",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How do you chain dependent API calls where each depends on the previous response?",
+      "answer": "Use higher-order mapping operators so the next request is built from the previous result. `concatMap`/`switchMap` are common: the outer observable emits the first response and you return the next HTTP observable. Keep this logic in a service (or NgRx effect) rather than nested subscribes in a component, so it stays testable and cancellable.\n\nAlso handle errors at the right level (`catchError` inside the chain) and decide cancellation semantics (switchMap cancels previous, concatMap queues).",
+      "examples": [
+        {
+          "title": "Dependent calls with switchMap",
+          "code": "getOrderDetails(orderId: string) {\n  return this.http.get<Order>(`/api/orders/${orderId}`).pipe(\n    switchMap(order => this.http.get<User>(`/api/users/${order.userId}`).pipe(\n      map(user => ({ order, user }))\n    )),\n    catchError(err => throwError(() => err))\n  );\n}",
+          "explanation": "The second call needs order.userId from the first response."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-17",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you structure an RxJS stream to handle cancellation cleanly?",
+      "answer": "Model the trigger as an observable, derive work with operators, and bind cancellation to lifecycle. Use `switchMap` to cancel stale in-flight work when a new trigger arrives (search/typeahead/navigation). Use `takeUntilDestroyed()` (Angular) or a destroy notifier to unsubscribe on component destroy. Avoid manual nested subscriptions.\n\nFor HTTP, switching/cancelling the subscription aborts the pending request in `HttpClient`. Keep side effects in `tap` minimal and put the final consumption in one subscribe/async pipe.",
+      "examples": [
+        {
+          "title": "Cancellable search stream",
+          "code": "results = toSignal(\n  this.query.valueChanges.pipe(\n    debounceTime(300),\n    distinctUntilChanged(),\n    switchMap(q => this.api.search(q).pipe(\n      catchError(() => of([]))\n    ))\n  ),\n  { initialValue: [] }\n);",
+          "explanation": "Each new query cancels the previous request; no manual cleanup needed."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-18",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How do you investigate subscription leaks and unnecessary work in an Angular app?",
+      "answer": "Start from symptoms (memory growth, duplicate requests, handlers firing after navigation). In Angular DevTools check component counts; in browser DevTools use Performance/Memory heap snapshots to see retained listeners/objects and the Network tab for duplicate calls. In code, search for `.subscribe(` without teardown, long-lived services holding component state, and event listeners/timers not cleaned up.\n\nFix by using the async pipe, `takeUntilDestroyed()`, `switchMap` for cancellation, and `shareReplay({refCount:true})` carefully. Confirm by reproducing the navigation/action and verifying requests/handlers stop and retained size stabilises.",
+      "examples": [
+        {
+          "title": "Typical leak fix",
+          "code": "// before: leaks\nngOnInit(){ this.route.params.subscribe(p => this.load(p['id'])); }\n\n// after: auto-tears down\nparams = toSignal(this.route.paramMap);\n// or\nthis.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(...);",
+          "explanation": "Tie subscription lifetime to the component/route lifecycle."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-19",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "How do you handle API errors globally in Angular?",
+      "answer": "Use an **HTTP interceptor** for cross-cutting concerns: map/normalise errors, attach auth headers, trigger refresh-on-401 once, log/telemetry, and optionally show a generic toast for unexpected 5xx/network errors. But do not swallow errors blindly — rethrow (or return a typed failure) so components can show context-specific UI.\n\nHandle expected cases locally (validation 400, empty state 404) where the screen knows the right message. Pair with a global `ErrorHandler` for uncaught exceptions. This gives one place for transport policy and per-screen control for UX.",
+      "examples": [
+        {
+          "title": "Interceptor error handling",
+          "code": "export const errorInterceptor: HttpInterceptorFn = (req, next) =>\n  next(req).pipe(\n    catchError((err: HttpErrorResponse) => {\n      if (err.status === 401) { /* refresh/logout flow */ }\n      logger.error(err);\n      return throwError(() => err); // let caller decide UI\n    })\n  );",
+          "explanation": "Centralises transport handling but preserves per-call error handling."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-20",
+      "category": "rxjs",
+      "difficulty": "advanced",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What gets logged here, and why does the forkJoin never emit even after liveTicker$.next(10)?",
+      "answer": "Nothing is logged for 'Result:' and 'Completed' never runs. `forkJoin` waits for **all** input observables to **complete**, then emits their last values once. `user$` (an HTTP observable) completes, but `liveTicker$` is a `Subject` that never completes — it only emitted a value. Since one source never completes, `forkJoin` never emits.\n\nFix: use `combineLatest` if you want the latest of streams that may not complete, or ensure sources complete (e.g. `take(1)`, `first()`). Use `forkJoin` for one-shot observables like HTTP calls.",
+      "examples": [
+        {
+          "title": "The trap",
+          "code": "const user$ = this.http.get('/api/user');\nconst liveTicker$ = new Subject<number>();\nforkJoin({ user: user$, tick: liveTicker$ }).subscribe({\n  next: res => console.log('Result:', res),\n  complete: () => console.log('Completed')\n});\nliveTicker$.next(10);\n// no output: liveTicker$ never completed",
+          "explanation": "forkJoin needs completion from every source, not just a value."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-21",
+      "category": "rxjs",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "A \"unicast\" Observable is subscribed to twice. Why can the two subscribers see different values?",
+      "answer": "A cold/unicast Observable runs its producer **per subscription**. Each subscriber gets its own execution, so if the producer creates a random value, calls `Date.now()`, or makes an HTTP request, each subscription produces its own result.\n\nIf you want subscribers to share one execution/value, multicast it with `share()`/`shareReplay()` or use a `Subject` that pushes the same value to all subscribers.",
+      "examples": [
+        {
+          "title": "Two subscriptions, two executions",
+          "code": "const token$ = new Observable<number>(sub => {\n  const id = Math.floor(Math.random() * 100);\n  sub.next(id);\n  sub.complete();\n});\ntoken$.subscribe(v => console.log('Sub1:', v));\ntoken$.subscribe(v => console.log('Sub2:', v));\n// Sub1 and Sub2 likely print different numbers",
+          "explanation": "Each subscribe runs the factory again (cold/unicast)."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "rxjs-22",
+      "category": "rxjs",
+      "difficulty": "advanced",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "Can you list the RxJS operator categories with an example of each? (official operator guide)",
+      "answer": "The RxJS [operator guide](https://rxjs.dev/guide/operators) groups operators by purpose. You do not memorise every name; know the categories, what they do, and one or two representative operators from each. **Creation** operators make Observables (`of`, `from`, `fromEvent`, `interval`, `timer`, `defer`, `iif`, `generate`, `range`, `ajax`, `bindCallback`). **Join creation** combine sources (`combineLatest`, `forkJoin`, `merge`, `concat`, `race`, `zip`, `partition`). **Transformation** map/flatten/accumulate (`map`, `mapTo`, `pluck`, `scan`, `mergeMap`, `switchMap`, `concatMap`, `exhaustMap`, `expand`, `bufferTime`, `groupBy`, `pairwise`, `window*`). **Filtering** select values (`filter`, `take`, `takeUntil`, `first`, `last`, `skip`, `distinctUntilChanged`, `debounceTime`, `throttleTime`, `sampleTime`, `elementAt`, `single`, `ignoreElements`). **Join** operators work inside a pipe (`combineLatestWith`, `concatWith`, `mergeWith`, `raceWith`, `zipWith`, `withLatestFrom`, `startWith`, `endWith`, `*`All flatteners). **Multicasting** share execution (`share`, `shareReplay`, `multicast`, `publish`, `refCount`, `connectable`). **Error handling** recover/retry (`catchError`, `retry`, `retryWhen` - deprecated in favour of `retry({ delay })`). **Utility** handle timing/scheduling/state (`tap`, `delay`, `delayWhen`, `timeout`, `materialize`, `dematerialize`, `observeOn`, `subscribeOn`, `timeInterval`, `timestamp`, `toArray`, `finalize`, `defaultIfEmpty`, `throwIfEmpty`). Conversion/interop includes `firstValueFrom`, `lastValueFrom`, `toSignal`, `toObservable`. In Angular the ones you reach for daily are `map`, `switchMap`, `catchError`, `debounceTime`, `distinctUntilChanged`, `shareReplay`, `takeUntilDestroyed`, `toSignal`/`toObservable`.",
+      "examples": [
+        {
+          "title": "Creation operators",
+          "code": "import { of, from, interval, timer, defer, iif, fromEvent } from 'rxjs';\nof(1,2,3).subscribe(console.log);                    // 1,2,3,complete\nfrom([1,2,3]).subscribe(console.log);               // array -> stream\ninterval(1000).subscribe(console.log);             // 0,1,2... forever\ntimer(500, 1000).subscribe(console.log);           // after 500ms, then every 1s\ndefer(() => fetch('/api')).subscribe();            // created lazily per subscriber\niif(() => isLoggedIn, user$, login$).subscribe(); // choose source at subscribe time\nfromEvent(button, 'click').subscribe(console.log);",
+          "explanation": "These start a stream from values, time, events, or lazy work."
+        },
+        {
+          "title": "Join creation",
+          "code": "import { combineLatest, forkJoin, merge, concat, race, zip } from 'rxjs';\ncombineLatest([a$, b$]).subscribe(console.log); // latest of each, after both emitted\nforkJoin({ a: a$, b: b$ }).subscribe(console.log); // last values, once all complete\nmerge(a$, b$).subscribe(console.log);           // interleave both\nconcat(a$, b$).subscribe(console.log);          // a$ then b$ (in order)\nrace(a$, b$).subscribe(console.log);            // first to emit wins\nzip(a$, b$).subscribe(console.log);             // pair by index",
+          "explanation": "Combine multiple source Observables into one."
+        },
+        {
+          "title": "Transformation + flattening",
+          "code": "import { map, scan, switchMap, mergeMap, concatMap, exhaustMap, groupBy, bufferTime } from 'rxjs';\nsource$.pipe(map(x => x.id)).subscribe();                 // 1:1 transform\nsource$.pipe(scan((acc, x) => acc + x, 0)).subscribe();   // running total\nsource$.pipe(switchMap(id => api.get(id))).subscribe();   // newest wins (search)\nsource$.pipe(mergeMap(id => api.get(id))).subscribe();    // all in parallel\nsource$.pipe(concatMap(id => api.save(id))).subscribe();  // queue writes in order\nsource$.pipe(exhaustMap(() => api.save())).subscribe();   // ignore while busy\nsource$.pipe(groupBy(x => x.type)).subscribe();          // one stream per key\nsource$.pipe(bufferTime(1000)).subscribe();               // arrays every second",
+          "explanation": "Transform values, or map each value to an inner Observable and choose the flattening policy."
+        },
+        {
+          "title": "Filtering",
+          "code": "import { filter, take, takeUntil, first, last, skip, distinctUntilChanged, debounceTime, throttleTime } from 'rxjs';\nsource$.pipe(filter(x => x.active)).subscribe();             // predicate\nsource$.pipe(take(3)).subscribe();                           // first 3 then complete\nsource$.pipe(takeUntil(destroy$)).subscribe();               // stop when notifier emits\nsource$.pipe(first()).subscribe();                           // first value only\nsource$.pipe(distinctUntilChanged()).subscribe();           // skip repeats\nsource$.pipe(debounceTime(300)).subscribe();                 // wait for a pause\nsource$.pipe(throttleTime(300)).subscribe();                 // at most one per 300ms",
+          "explanation": "Decide which values pass and when the subscription ends."
+        },
+        {
+          "title": "Join + multicasting",
+          "code": "import { withLatestFrom, startWith, endWith, share, shareReplay, refCount, connectable } from 'rxjs';\nsource$.pipe(withLatestFrom(other$)).subscribe(); // read latest of other$ without triggering\ninput$.pipe(startWith('')).subscribe();           // seed initial value\nsource$.pipe(endWith('done')).subscribe();         // trailing value\nshared$ = api$.pipe(share());                      // same execution for current subscribers\ncached$ = api$.pipe(shareReplay({ bufferSize: 1, refCount: true })); // late subscribers get last\nmc = connectable(api$); mc.connect();              // explicit connect/disconnect",
+          "explanation": "Combine values within one pipe, or share one execution among subscribers."
+        },
+        {
+          "title": "Error + utility",
+          "code": "import { catchError, retry, tap, finalize, timeout, delay, materialize, dematerialize, observeOn, subscribeOn, toArray } from 'rxjs';\nsource$.pipe(\n  tap(x => console.log('got', x)),                // side effect, same value\n  retry({ count: 2, delay: 500 }),                // re-subscribe with delay\n  catchError(() => of([])),                       // fallback, keep stream alive\n  timeout(5000),                                  // error if too slow\n  finalize(() => spinner.set(false)),             // cleanup on end/error/unsubscribe\n).subscribe();\nsource$.pipe(toArray()).subscribe(arr => {});      // collect, emit once at completion",
+          "explanation": "Recover from errors, add side effects, timing, scheduling and lifecycle cleanup."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
     }
   ],
   "signals": [
@@ -3071,6 +4090,101 @@
           "explanation": "toObservable emits the current value immediately to new subscribers (like a BehaviorSubject) and every change after that, which is exactly when you want debounce or switchMap over a signal's history."
         }
       ]
+    },
+    {
+      "id": "signals-12",
+      "category": "signals",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "Why were Signals introduced, and what advantages do they have over RxJS/zone.js change detection?",
+      "answer": "Signals provide a simple, synchronous model for reactive state with **fine-grained** dependency tracking. When a signal changes, Angular knows exactly which computed/template/effect depends on it, so it can update only what is needed instead of checking whole component trees.\n\nCompared to RxJS, signals are easier for local/UI state (no subscribe/unsubscribe, no async pipe for plain values) and great for derived state (`computed`). Compared to zone.js change detection, signals reduce unnecessary checks and enable zoneless apps. Signals do not replace RxJS: use RxJS for async streams, events, cancellation and operators; use signals for state and derivation.",
+      "examples": [
+        {
+          "title": "Derived state with no subscription",
+          "code": "count = signal(0);\ndouble = computed(() => this.count() * 2);\ninc() { this.count.update(n => n + 1); }",
+          "explanation": "computed tracks dependencies automatically and recalculates when count changes."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "signals-13",
+      "category": "signals",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do Signals and RxJS complement each other, and when would you keep an Observable?",
+      "answer": "Use **signals** for synchronous state you read in templates (selected id, form UI state, derived totals). Use **Observables** for asynchronous/event streams (HTTP, websockets, router events, user input streams) and when you need operators like debounce, retry, switchMap, combine.\n\nBridge them at boundaries: `toSignal(obs$)` exposes an observable's latest value as a signal for the template; `toObservable(signal)` feeds signal changes into an RxJS pipeline. Keep the Observable when the value is inherently a stream over time or needs operator composition/cancellation.",
+      "examples": [
+        {
+          "title": "Bridge at the boundary",
+          "code": "// Observable source -> signal for template\nuser = toSignal(this.http.get<User>('/api/me'), { initialValue: null });\n\n// signal -> Observable for debounce/search\nquery = signal('');\nresults = toSignal(toObservable(this.query).pipe(\n  debounceTime(300), switchMap(q => this.api.search(q))\n), { initialValue: [] });",
+          "explanation": "Each tool handles the side it is good at."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "signals-14",
+      "category": "signals",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is the difference between set() and update() on a signal, and what are the common signal types?",
+      "answer": "`set(value)` replaces the signal value outright. `update(fn)` computes the next value from the current one (`update(n => n + 1)`) — use it when the new value depends on the old to avoid stale reads and to express intent clearly.\n\nCommon signal APIs: `signal()` for writable state, `computed()` for read-only derived values, `effect()` for side effects, `input()`/`model()`/`output()` for component APIs, and `linkedSignal()` for writable state that resets based on a source. There are also resource APIs (`resource`/`httpResource`) for async data tied to signals.",
+      "examples": [
+        {
+          "title": "set vs update",
+          "code": "const count = signal(0);\ncount.set(5);            // replace\ncount.update(n => n + 1); // derive from current => 6",
+          "explanation": "Prefer update when next depends on previous."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "signals-15",
+      "category": "signals",
+      "difficulty": "medium",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "When would you choose a computed signal over an Observable? Use a cart total and a live search as examples.",
+      "answer": "Use a **computed signal** when the value is a pure, synchronous derivation of other state: it recalculates when dependencies change and is easy to read in templates. A cart total is perfect — it derives from cart items/quantities and is always current.\n\nUse an **Observable** (or RxJS pipeline) when the problem is asynchronous or time-based: a live search needs debounce, cancellation of stale requests, and async HTTP — that is RxJS territory. You can expose the final result as a signal via `toSignal`.",
+      "examples": [
+        {
+          "title": "Cart total vs live search",
+          "code": "// computed: synchronous derivation\nitems = signal<CartItem[]>([]);\ntotal = computed(() => this.items().reduce((s,i)=>s+i.price*i.qty,0));\n\n// RxJS: async + time-based\nresults = toSignal(this.query$.pipe(\n  debounceTime(300), distinctUntilChanged(),\n  switchMap(q => this.api.search(q))\n), { initialValue: [] });",
+          "explanation": "Sync derived state -> computed; async/time/cancellation -> RxJS."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "signals-16",
+      "category": "signals",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "How do you create a signal and change its value on a button click?",
+      "answer": "Create a writable signal with `signal(initialValue)`, read it by calling it (`count()`), and change it with `set()` or `update()` in a click handler. In a standalone component this is plain component state — no service or RxJS needed.",
+      "examples": [
+        {
+          "title": "Counter signal",
+          "code": "@Component({\n  standalone: true,\n  template: `<button (click=\"inc()\">{{ count() }}</button>`\n})\nexport class Counter {\n  count = signal(0);\n  inc() { this.count.update(n => n + 1); }\n}",
+          "explanation": "Click updates the signal; the template re-renders the new value."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
     }
   ],
   "misc": [
@@ -3081,7 +4195,7 @@
       "scenarioBased": false,
       "isMarked": false,
       "question": "What is AOT vs JIT compilation?",
-      "answer": "JIT compiles Angular templates and decorators at runtime in the browser, while **AOT** compiles them ahead-of-time during the build. AOT is the default today: it catches template errors at build time, runs faster in the browser, and ships less runtime compiler code.",
+      "answer": "JIT compiles Angular templates and decorators at runtime in the browser, while **AOT** compiles them ahead of time during the build. AOT has been the default for years (and the only option for production builds), so this is mostly historical context now: AOT catches template errors at build time, starts faster because no compiler ships to the browser, and enables better tree shaking. You would only encounter JIT when explicitly opting into it for a legacy/local debugging scenario.",
       "examples": [
         {
           "title": "AOT vs JIT at runtime",
@@ -3427,6 +4541,44 @@
           "title": "Inside a service worker",
           "code": "self.addEventListener('install', (event) => {\n  event.waitUntil(caches.open('shell-v2').then((cache) => cache.addAll(['/', '/index.html'])));\n});\nself.addEventListener('activate', (event) => {\n  event.waitUntil(caches.keys().then((keys) =>\n    Promise.all(keys.filter((key) => key !== 'shell-v2').map((key) => caches.delete(key)))));\n});\nself.addEventListener('fetch', (event) => {\n  if (event.request.mode === 'navigate') {\n    event.respondWith(fetch(event.request).catch(() => caches.match('/index.html')));\n  }\n});",
           "explanation": "install precaches the shell, activate removes old cache versions and fetch serves the offline fallback for navigations. That lifecycle has no equivalent in a web worker."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "misc-22",
+      "category": "misc",
+      "difficulty": "basic",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What is a Progressive Web App (PWA)?",
+      "answer": "A **PWA** is a web app enhanced with native-like capabilities: installable, works offline/poor network, and can be fast/reliable. Core pieces are a web app manifest (name/icons/install metadata), a service worker (caching/offline/background sync/push), and HTTPS.\n\nIn Angular, `ng add @angular/pwa` sets up a manifest and service worker config. Use it when offline support, re-engagement, or installability adds value; do not add a service worker blindly because it introduces cache-invalidation complexity.",
+      "examples": [
+        {
+          "title": "Angular PWA",
+          "code": "ng add @angular/pwa\n// produces: ngsw-config.json, manifest.webmanifest, icons, SW registration",
+          "explanation": "Angular generates the service worker and manifest scaffolding."
+        }
+      ],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "misc-23",
+      "category": "misc",
+      "difficulty": "medium",
+      "scenarioBased": false,
+      "isMarked": false,
+      "question": "What should you review before merging AI-generated Angular code?",
+      "answer": "Review it like untrusted junior code. Check correctness against requirements, edge cases, and error states; verify types and null/undefined handling; ensure RxJS subscriptions are cleaned up and operators fit (no wrong switchMap/mergeMap). Look for security issues (XSS via innerHTML/bypassSecurityTrust, secrets, unsafe URLs), accessibility, and performance (unnecessary CD, large imports).\n\nConfirm it follows project conventions, does not add dead deps, and has tests. Run lint/typecheck/tests and manually exercise the flow. AI often produces plausible but subtly wrong code — trust evidence, not confidence.",
+      "examples": [
+        {
+          "title": "Review checklist",
+          "code": "- meets requirement + edge cases?\n- type-safe, no any/unsafe casts?\n- subscriptions cleaned up / signals used correctly?\n- no innerHTML/XSS/security leaks?\n- accessible, performant, matches conventions?\n- tests/lint/typecheck pass?",
+          "explanation": "Treat AI output as a draft that must be verified."
         }
       ],
       "tags": [
@@ -4271,20 +5423,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Google Docs - Collaborative Document Editor",
-      "answer": "**The brief.** Design a web-based document editor where multiple users can open and edit the same document simultaneously. Users should see other users' changes in real time, see their cursors, and continue working even when their internet connection temporarily drops.\n\n**How I would think about it.** Start at the editor boundary: an edit is a small operation, not a whole document posted on every keystroke. Apply it locally for an instant feel, send it over a WebSocket, and rebase remote operations against your pending ones (OT or CRDT) so two people can type in the same paragraph. Autosave is debounced and batched, drafts live in IndexedDB, and reconnection replays the pending queue from the last acknowledged revision. The frontend owns responsiveness; the server owns the final ordering.\n\n**Requirements to pin down first.**\n- Multiple users can edit the same document.\n- Changes should appear on other users' screens in real time.\n- Display other users' cursors and selections.\n- Automatically save document changes.\n- Handle simultaneous edits to the same paragraph.\n- Recover unsaved changes after a network interruption.\n- Support large documents without degrading performance.\n\n**Core frontend concepts.**\n- WebSockets for bidirectional real-time communication.\n- Operational Transformation (OT) or CRDT for collaborative editing.\n- Optimistic UI updates.\n- Local state versus server-synchronized state.\n- Debouncing and batching document changes.\n- Conflict resolution.\n- Offline-first architecture.\n- IndexedDB for local document persistence.\n- Reconnection and message synchronization.\n- Virtualization for large documents.\n\n**Angular structure.**\n- Components: DocumentEditorComponent, ToolbarComponent, CollaboratorsComponent, UserCursorComponent, DocumentSidebarComponent.\n- Services: DocumentService, WebSocketService, CollaborationService, AutoSaveService.\n- NgRx or Signal Store for document and collaboration state.\n- Signals for editor UI state.\n- RxJS streams for incoming socket events.\n- IndexedDB for locally persisted document changes.\n\n**Follow-ups to rehearse.**\n- Why would you choose WebSockets instead of HTTP polling?\n- What happens if two users edit the same sentence simultaneously?\n- How would you recover changes after losing internet connectivity?\n- Would you save every keystroke to the server?\n- How would you prevent unnecessary Angular component re-renders?\n- How would you synchronize a document when a user reconnects?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/google docs/\n  document-editor-component/\n  toolbar-component/\n  collaborators-component/\n  user-cursor-component/\n  document-sidebar-component/\nservices/\n  document-service.service.ts\n  web-socket-service.service.ts\n  collaboration-service.service.ts\n  auto-save-service.service.ts\n\nstate: NgRx or Signal Store for document and collaboration state. Signals for editor UI state. RxJS streams for incoming socket events. IndexedDB for locally persisted document changes.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "const op = { type: 'insert', pos: cursor(), text, rev: revision() };\ndoc.update((d) => applyOp(d, op));\nsocket.send(JSON.stringify({ kind: 'op', docId, op }));\n\nsocketMessages$.pipe(filter((m) => m.docId === docId())).subscribe((m) => {\n  doc.update((d) => applyRemoteOp(d, rebase(m.op, pendingOps())));\n});",
-          "explanation": "Never send the whole document per keystroke. Send small operations, apply locally for an instant feel, keep the pending queue for rebasing and for replay after reconnect, and let the server own the final ordering."
-        }
-      ],
+      "question": "Collaborative Document Editor (Google Docs)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4295,20 +5436,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Google Sheets - Collaborative Spreadsheet",
-      "answer": "**The brief.** Design a spreadsheet application where multiple users can edit cells simultaneously. It should support formulas, large datasets, multiple sheets, cell formatting, and real-time updates.\n\n**How I would think about it.** A spreadsheet is a grid problem before it is a collaboration problem. Keep cells in a normalised map keyed by A1 notation, derive values with computed signals, and render only the visible window with virtual scrolling or canvas. A formula is a dependency graph: recalculate the affected subgraph in a Web Worker, not during change detection. Cell edits then ride the same socket and conflict-resolution path as any collaborative document, with bulk paste sent as one batched operation.\n\n**Requirements to pin down first.**\n- Display spreadsheet rows and columns.\n- Allow users to edit individual cells.\n- Support formulas and dependent cell calculations.\n- Show other users' changes immediately.\n- Support multiple worksheets.\n- Handle large spreadsheets containing thousands of rows.\n- Support copy, paste, and bulk cell updates.\n- Recover changes after network interruptions.\n\n**Core frontend concepts.**\n- WebSockets for real-time cell updates.\n- Cell-level state management.\n- State normalization using Maps or objects.\n- Virtual scrolling for large spreadsheets.\n- Canvas rendering versus DOM rendering.\n- Formula dependency graphs.\n- Optimistic updates.\n- Conflict resolution.\n- Debouncing and batching.\n- Web Workers for expensive calculations.\n- IndexedDB for offline persistence.\n\n**Angular structure.**\n- Components: SpreadsheetComponent, SpreadsheetToolbarComponent, SpreadsheetGridComponent, SpreadsheetCellComponent, SheetTabsComponent.\n- Services: SpreadsheetService, CellCalculationService, CollaborationService, WebSocketService.\n- Store cell data in a normalized structure.\n- Use signals for selected cell and editing state.\n- Use RxJS for real-time cell update streams.\n- Use computed signals for derived UI state.\n\n**Follow-ups to rehearse.**\n- How would you render 100,000 rows without freezing the browser?\n- Why is rendering every cell as an Angular component potentially expensive?\n- How would you calculate formulas that depend on other cells?\n- How would you synchronize changes made by two users to the same cell?\n- Would you use DOM, Canvas, or WebGL for rendering?\n- How would you avoid recalculating an entire spreadsheet when one cell changes?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/google sheets/\n  spreadsheet-component/\n  spreadsheet-toolbar-component/\n  spreadsheet-grid-component/\n  spreadsheet-cell-component/\n  sheet-tabs-component/\nservices/\n  spreadsheet-service.service.ts\n  cell-calculation-service.service.ts\n  collaboration-service.service.ts\n  web-socket-service.service.ts\n\nstate: Store cell data in a normalized structure. Use signals for selected cell and editing state. Use RxJS for real-time cell update streams. Use computed signals for derived UI state.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "readonly cells = signal(new Map<string, Cell>());\nreadonly selected = signal<CellRef>('A1');\nreadonly total = computed(() => sumColumn('B', this.cells()));\n\ncalcWorker.postMessage({ cells: [...this.cells()], changed: 'B7' });",
-          "explanation": "Normalised cells plus virtual scrolling means a single edit does not re-render 100,000 DOM nodes. Recalculate the affected subgraph in a worker and batch a pasted range into one operation."
-        }
-      ],
+      "question": "Collaborative Spreadsheet (Google Sheets)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4319,20 +5449,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design WhatsApp or Slack - Real-Time Chat Application",
-      "answer": "**The brief.** Design a messaging application that supports individual chats, group conversations, real-time messaging, typing indicators, read receipts, file sharing, and online presence.\n\n**How I would think about it.** Split the protocol by job: REST loads history and initial data, a WebSocket carries new messages, typing, read receipts and presence. Sending is optimistic with a client-generated temporary id, and the server echo is deduplicated against it. History is cursor-paginated and virtualised, older messages are cached in IndexedDB, and a reconnect uses a last-seen id to fetch the gap. Multiple tabs of the same account sync unread counts through BroadcastChannel or storage events.\n\n**Requirements to pin down first.**\n- Send and receive messages instantly.\n- Display message delivery and read status.\n- Display typing indicators.\n- Show online and offline status.\n- Support group conversations.\n- Load previous messages using pagination.\n- Support image and file attachments.\n- Display unread message counts.\n- Handle reconnection and missed messages.\n\n**Core frontend concepts.**\n- WebSockets for real-time messaging.\n- REST APIs for chat history and initial data.\n- Optimistic UI for sending messages.\n- Temporary client-generated message IDs.\n- Message deduplication.\n- Cursor-based pagination.\n- Virtual scrolling for long conversations.\n- IndexedDB for local message caching.\n- File uploads and progress tracking.\n- Browser Notifications API.\n- Connection lifecycle management.\n- Retry mechanisms and exponential backoff.\n\n**Angular structure.**\n- Components: ChatLayoutComponent, ConversationListComponent, ChatWindowComponent, MessageListComponent, MessageInputComponent, TypingIndicatorComponent.\n- Services: ChatService, MessageService, WebSocketService, NotificationService, FileUploadService.\n- Normalize conversations and messages.\n- Maintain selected conversation in application state.\n- Maintain unread counts centrally.\n- Use RxJS for socket events.\n- Use signals for local UI state.\n\n**Follow-ups to rehearse.**\n- How would you handle a message being sent while offline?\n- How would you prevent duplicate messages?\n- How would you display messages in the correct order?\n- How would you implement infinite scrolling for chat history?\n- What happens if a WebSocket disconnects?\n- How would you implement read receipts?\n- How would you handle multiple browser tabs open for the same account?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/whats-app or slack/\n  chat-layout-component/\n  conversation-list-component/\n  chat-window-component/\n  message-list-component/\n  message-input-component/\n  typing-indicator-component/\nservices/\n  chat-service.service.ts\n  message-service.service.ts\n  web-socket-service.service.ts\n  notification-service.service.ts\n  file-upload-service.service.ts\n\nstate: Normalize conversations and messages. Maintain selected conversation in application state. Maintain unread counts centrally. Use RxJS for socket events. Use signals for local UI state.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "const tempId = crypto.randomUUID();\nmessages.update((list) => [...list, { id: tempId, body, status: 'sending' }]);\nsocket.send(JSON.stringify({ kind: 'message', tempId, body, roomId }));\n\nsocketMessages$.subscribe((msg) => {\n  messages.update((list) =>\n    list.some((m) => m.id === msg.id)\n      ? list\n      : list.map((m) => (m.tempId === msg.tempId ? msg : m)),\n  );\n});",
-          "explanation": "REST loads history, the socket carries live events. A client-generated id makes sending optimistic and deduplication deterministic, including after a reconnect that replays missed messages."
-        }
-      ],
+      "question": "Real-Time Chat Application (WhatsApp / Slack)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4343,20 +5462,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Twitter/X - Social Media Platform",
-      "answer": "**The brief.** Design a social media platform where users can create posts, follow other users, like and comment on posts, and receive a continuously updating personalized feed.\n\n**How I would think about it.** Treat the feed as a paginated list with engagement layered on top. Fetch pages with a cursor rather than an offset, deduplicate by post id, and load more with an IntersectionObserver sentinel. Images and video come from a CDN with lazy loading and reserved dimensions so the page does not shift. Likes and reposts update optimistically with rollback on failure, notifications arrive over SSE when the push is one-way, and posts live in a normalised entity map so one update appears everywhere.\n\n**Requirements to pin down first.**\n- Display a personalized home feed.\n- Support infinite scrolling.\n- Allow users to create posts.\n- Support likes, comments, and reposts.\n- Display notifications in real time.\n- Support images and videos.\n- Allow users to follow and unfollow accounts.\n- Update engagement counts without refreshing the page.\n\n**Core frontend concepts.**\n- Cursor-based pagination.\n- Infinite scrolling using Intersection Observer.\n- CDN for images and videos.\n- Image lazy loading.\n- Optimistic updates for likes and reposts.\n- Redis-backed caching as a backend capability consumed by the frontend.\n- HTTP caching and browser caching.\n- WebSockets or SSE for live notifications.\n- State normalization.\n- Virtual scrolling.\n- Debouncing search.\n- Code splitting and lazy-loaded routes.\n\n**Angular structure.**\n- Components: HomeFeedComponent, PostComponent, PostComposerComponent, CommentSectionComponent, NotificationPanelComponent, UserProfileComponent.\n- Services: FeedService, PostService, UserService, NotificationService.\n- Centralized feed state.\n- Normalized post and user entities.\n- Signals for UI state.\n- RxJS for API requests and notification streams.\n\n**Follow-ups to rehearse.**\n- Why would you use cursor pagination instead of offset pagination?\n- How would you implement infinite scrolling?\n- How would you prevent duplicate posts during pagination?\n- How would you update a like count optimistically?\n- How would you handle a failed optimistic update?\n- How would you optimize a feed containing thousands of posts?\n- How would you cache feed data?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/twitter/x/\n  home-feed-component/\n  post-component/\n  post-composer-component/\n  comment-section-component/\n  notification-panel-component/\n  user-profile-component/\nservices/\n  feed-service.service.ts\n  post-service.service.ts\n  user-service.service.ts\n  notification-service.service.ts\n\nstate: Centralized feed state. Normalized post and user entities. Signals for UI state. RxJS for API requests and notification streams.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "this.route.queryParamMap.pipe(\n  map((params) => ({ q: params.get('q') ?? '', sort: params.get('sort') ?? 'new' })),\n  distinctUntilChanged(),\n  switchMap((query) => this.feed.page(query, this.cursor())),\n).subscribe((page) => {\n  posts.update((items) => dedupeById([...items, ...page.items]));\n  cursor.set(page.nextCursor);\n});\n\nnew IntersectionObserver(([entry]) => {\n  if (entry.isIntersecting) this.loadMore();\n}).observe(sentinel);",
-          "explanation": "Cursor pagination avoids the shifting-offset duplicate problem, and dedupe by id covers newly inserted posts. Likes are optimistic with rollback; notifications arrive over SSE or a socket."
-        }
-      ],
+      "question": "Social Media Feed (Twitter / X)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4367,20 +5475,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design BookMyShow - Movie Ticket Booking",
-      "answer": "**The brief.** Design a movie ticket booking platform where thousands of users may attempt to book seats for the same show simultaneously. Users should see real-time seat availability and complete payments without accidentally booking an already reserved seat.\n\n**How I would think about it.** The core rule is that the browser never owns seat truth. Selected seats are local and optimistic; the server confirms a short-lived reservation and pushes availability changes over a WebSocket, with polling as a fallback. Two users choosing the same seat is resolved server-side and the UI rolls back when a reservation or payment fails. The countdown is driven by server-provided expiry rather than a local timer alone, and the payment call carries an idempotency key.\n\n**Requirements to pin down first.**\n- Display movies and available showtimes.\n- Display an interactive seat layout.\n- Show available, selected, and booked seats.\n- Update seat availability in real time.\n- Temporarily reserve selected seats.\n- Implement a seat selection countdown.\n- Handle payment success and failure.\n- Prevent users from proceeding with expired reservations.\n\n**Core frontend concepts.**\n- WebSockets for real-time seat availability.\n- HTTP polling as an alternative or fallback.\n- Server-authoritative seat availability.\n- Optimistic UI with rollback.\n- Race condition handling.\n- Countdown timers.\n- Idempotent payment submission from the client perspective.\n- Payment status polling or event updates.\n- State synchronization.\n- Route guards.\n- Session persistence.\n- Error and retry handling.\n\n**Angular structure.**\n- Components: MovieListingComponent, ShowtimeSelectionComponent, SeatLayoutComponent, SeatComponent, BookingSummaryComponent, PaymentComponent.\n- Services: MovieService, SeatService, BookingService, PaymentService, WebSocketService.\n- Maintain selected seats in booking state.\n- Track reservation expiration.\n- Keep server-confirmed and locally selected seats separate.\n- Use RxJS for availability updates.\n\n**Follow-ups to rehearse.**\n- What happens if two users select the same seat?\n- Should the frontend be responsible for locking a seat?\n- What happens when the reservation countdown expires?\n- How would you handle payment success when the user closes the browser?\n- Would you use WebSockets or polling for seat availability?\n- How would you prevent duplicate payment requests?\n- How would you handle a stale seat layout?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/book-my-show/\n  movie-listing-component/\n  showtime-selection-component/\n  seat-layout-component/\n  seat-component/\n  booking-summary-component/\n  payment-component/\nservices/\n  movie-service.service.ts\n  seat-service.service.ts\n  booking-service.service.ts\n  payment-service.service.ts\n  web-socket-service.service.ts\n\nstate: Maintain selected seats in booking state. Track reservation expiration. Keep server-confirmed and locally selected seats separate. Use RxJS for availability updates.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "readonly selected = signal(new Set<string>());\nreadonly confirmed = signal(new Set<string>());\nreadonly expiresAt = signal(0);\n\ntoggle(seat: string) {\n  if (this.confirmed().has(seat) || this.expired()) return;\n  this.selected.update((set) => flip(set, seat));\n  this.booking.reserve([...this.selected()]).subscribe({\n    next: (res) => this.expiresAt.set(res.expiresAt),\n    error: () => this.selected.update((set) => flip(set, seat)),\n  });\n}",
-          "explanation": "Two users choosing the same seat is resolved server-side; the UI rolls back on failure. The countdown comes from server-provided expiry, and payment uses an idempotency key so a retry cannot charge twice."
-        }
-      ],
+      "question": "Movie Ticket Booking with Live Seat Availability (BookMyShow)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4388,23 +5485,12 @@
     {
       "id": "sd-6",
       "category": "system-design",
-      "difficulty": "medium",
+      "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Spotify - Music Streaming Application",
-      "answer": "**The brief.** Design a music streaming application where users can search songs, create playlists, stream music, and navigate between pages without interrupting currently playing audio.\n\n**How I would think about it.** Playback has to survive routing, so the audio element and playback state belong to a root-provided singleton service rather than a route component. Track lists and the queue are signals the mini-player reads, while RxJS wraps audio events with throttling so progress does not thrash change detection. Preload the next track, lazy-load artwork, and use the Media Session API for OS controls. Persist the queue for reload, but remember autoplay still needs a user gesture.\n\n**Requirements to pin down first.**\n- Search for songs and artists.\n- Play and pause audio.\n- Maintain playback while navigating between routes.\n- Support playlists and queues.\n- Display playback progress.\n- Support previous and next track.\n- Allow users to favorite songs.\n- Handle network interruptions.\n- Support album artwork and metadata.\n\n**Core frontend concepts.**\n- HTML Audio API.\n- Media Source Extensions where appropriate.\n- Global application state.\n- Singleton audio service.\n- CDN and media delivery.\n- Browser caching.\n- Lazy loading.\n- Preloading upcoming tracks.\n- Media Session API.\n- Persistent playback state.\n- Background playback considerations.\n- Error handling for unavailable media.\n\n**Angular structure.**\n- Components: MusicPlayerComponent, PlayerControlsComponent, SongListComponent, PlaylistComponent, SearchComponent, MiniPlayerComponent.\n- Services: AudioPlayerService, MusicService, PlaylistService, MediaSessionService.\n- Maintain playback state globally.\n- Use signals for current track and playback progress.\n- Use RxJS for audio events.\n- Keep audio element lifecycle outside route-specific components.\n\n**Follow-ups to rehearse.**\n- How would you keep audio playing while changing routes?\n- Where would you maintain the currently playing song?\n- How would you preload the next song?\n- How would you handle a failed audio request?\n- What is the difference between lazy loading and preloading?\n- How would you update playback progress efficiently?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/spotify/\n  music-player-component/\n  player-controls-component/\n  song-list-component/\n  playlist-component/\n  search-component/\n  mini-player-component/\nservices/\n  audio-player-service.service.ts\n  music-service.service.ts\n  playlist-service.service.ts\n  media-session-service.service.ts\n\nstate: Maintain playback state globally. Use signals for current track and playback progress. Use RxJS for audio events. Keep audio element lifecycle outside route-specific components.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "@Injectable({ providedIn: 'root' })\nexport class AudioPlayerService {\n  private readonly audio = new Audio();\n  readonly current = signal<Track | null>(null);\n  readonly progress = signal(0);\n\n  constructor() {\n    fromEvent(this.audio, 'timeupdate').pipe(\n      throttleTime(250),\n      takeUntilDestroyed(),\n    ).subscribe(() => this.progress.set(this.audio.currentTime));\n  }\n\n  play(track: Track) {\n    this.current.set(track);\n    this.audio.src = track.url;\n    return this.audio.play();\n  }\n}",
-          "explanation": "The audio element and its state live in a root singleton, not a routed component. Throttling timeupdate keeps progress from thrashing change detection, and the Media Session API hands controls to the OS."
-        }
-      ],
+      "question": "Music Streaming Frontend (Spotify)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4415,20 +5501,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design CodeSandbox or Online Compiler Playground",
-      "answer": "**The brief.** Design an online coding playground where users can write code in different programming languages, execute it, see output, manage multiple files, and receive compilation errors in real time.\n\n**How I would think about it.** There are three separate concerns: editing, execution and persistence. Monaco runs in the page with language support lazy-loaded on demand; autosave is debounced to IndexedDB rather than POSTing every keystroke. Execution output is streamed from a remote runner so logs appear while the program runs. Never execute user code in the app origin: use a sandboxed iframe for previews and a server-side container for real compilation, and put heavy frontend work like formatting in a Web Worker.\n\n**Requirements to pin down first.**\n- Support multiple programming languages.\n- Provide syntax highlighting and code completion.\n- Allow multiple files within a project.\n- Execute code and display output.\n- Display compilation errors.\n- Stream execution logs.\n- Save projects automatically.\n- Support resizable editor and terminal panels.\n- Prevent expensive operations from blocking the UI.\n\n**Core frontend concepts.**\n- Monaco Editor integration.\n- Web Workers for CPU-intensive frontend processing.\n- WebSockets or SSE for streaming execution output.\n- Debouncing editor changes.\n- Code splitting for language-specific features.\n- IndexedDB for local drafts.\n- Resizable panel layouts.\n- Virtual file system representation.\n- Streaming response handling.\n- Execution lifecycle state management.\n- Sandboxed iframe for isolated frontend previews.\n\n**Angular structure.**\n- Components: CodeEditorComponent, FileExplorerComponent, TerminalComponent, OutputPanelComponent, LanguageSelectorComponent, EditorToolbarComponent.\n- Services: EditorService, ExecutionService, ProjectService, AutoSaveService.\n- Maintain open files and active file in application state.\n- Track execution status.\n- Separate editor state from execution state.\n- Use RxJS for execution streams.\n- Use signals for UI layout and selected language.\n\n**Follow-ups to rehearse.**\n- How would you stream output while a program is running?\n- Would you use WebSockets or SSE?\n- How would you prevent the editor from freezing?\n- How would you implement autosave without sending every keystroke?\n- How would you load language-specific editor features on demand?\n- What is the difference between Web Workers and WebSockets?\n- Why is executing arbitrary user code inside the main application unsafe?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/code-sandbox or online compiler playground/\n  code-editor-component/\n  file-explorer-component/\n  terminal-component/\n  output-panel-component/\n  language-selector-component/\n  editor-toolbar-component/\nservices/\n  editor-service.service.ts\n  execution-service.service.ts\n  project-service.service.ts\n  auto-save-service.service.ts\n\nstate: Maintain open files and active file in application state. Track execution status. Separate editor state from execution state. Use RxJS for execution streams. Use signals for UI layout and selected language.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "editor.onDidChangeModelContent(debounce(() => this.projects.saveDraft(), 800));\n\nconst { setup } = await import('./languages/' + language);\nsetup(editor);\n\nconst reader = await this.execution.stream({ language, files });\nfor await (const chunk of reader) this.terminal.append(chunk.text);",
-          "explanation": "Autosave is debounced to IndexedDB, language packs are lazy chunks, and output arrives as a stream. Never run user code in the app origin: real compilation belongs in a remote sandbox, previews in a sandboxed iframe."
-        }
-      ],
+      "question": "Online Compiler / Browser Coding Playground",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4439,20 +5514,9 @@
       "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Google Maps - Interactive Mapping Application",
-      "answer": "**The brief.** Design a map application where users can search locations, display thousands of markers, zoom and pan, filter results, and receive real-time location updates.\n\n**How I would think about it.** Frequent map events are the main thread enemy. Throttle move and zoom, derive the viewport, and request only that bounding box with switchMap so old responses cannot overwrite new ones. Render thousands of markers on canvas or WebGL with clustering instead of mounting DOM nodes, and use an IntersectionObserver only for the detail cards that are actually visible. Geolocation and live-tracking feeds go into the same state store, while map tiles are cached by the browser and CDN.\n\n**Requirements to pin down first.**\n- Render an interactive map.\n- Display thousands of locations.\n- Support location search.\n- Support filters and categories.\n- Update markers when the viewport changes.\n- Display the user's current location.\n- Support live tracking.\n- Avoid loading unnecessary geographical data.\n\n**Core frontend concepts.**\n- Geolocation API.\n- Intersection Observer where applicable.\n- Debouncing map movement and search.\n- Viewport-based data fetching.\n- Marker clustering.\n- Canvas or WebGL rendering.\n- Map tile caching.\n- CDN for static map assets.\n- WebSockets for live tracking.\n- Lazy loading geographical data.\n- Throttling frequent events.\n\n**Angular structure.**\n- Components: MapContainerComponent, MapSearchComponent, MapFiltersComponent, LocationDetailsComponent, LocationMarkerComponent.\n- Services: MapService, GeolocationService, LocationService, LiveTrackingService.\n- Maintain current viewport and zoom.\n- Cache previously fetched map results.\n- Separate map UI state from location data.\n- Use RxJS for frequent map events.\n\n**Follow-ups to rehearse.**\n- How would you render 50,000 markers efficiently?\n- What is marker clustering?\n- Why would Canvas or WebGL be better than thousands of DOM elements?\n- How would you avoid API requests on every map movement?\n- How would you implement live location tracking?\n- How would you cache previously loaded map data?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/google maps/\n  map-container-component/\n  map-search-component/\n  map-filters-component/\n  location-details-component/\n  location-marker-component/\nservices/\n  map-service.service.ts\n  geolocation-service.service.ts\n  location-service.service.ts\n  live-tracking-service.service.ts\n\nstate: Maintain current viewport and zoom. Cache previously fetched map results. Separate map UI state from location data. Use RxJS for frequent map events.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "const bounds$ = mapMoves$.pipe(throttleTime(200), map((m) => m.bounds));\nbounds$.pipe(switchMap((bounds) => this.api.locations(bounds)))\n  .subscribe((results) => this.markers.set(cluster(results)));\n\nthis.canvasLayer.draw(this.markers(), this.viewport());",
-          "explanation": "Throttling and switchMap stop stale viewport requests from overwriting fresh ones, and clustering on canvas/WebGL avoids a huge DOM tree. Tiles are cached by the browser and CDN."
-        }
-      ],
+      "question": "Interactive Map Application (Google Maps)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4460,23 +5524,12 @@
     {
       "id": "sd-9",
       "category": "system-design",
-      "difficulty": "medium",
+      "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Trello or Jira - Collaborative Task Management",
-      "answer": "**The brief.** Design a project management application with boards, columns, tasks, drag-and-drop functionality, task assignments, comments, and real-time collaboration.\n\n**How I would think about it.** Model the board as normalised data: tasks in a map and columns as ordered arrays of task ids. Angular CDK Drag and Drop gives a local reorder you apply optimistically, then send just the move event over a socket; remote moves merge by id so the whole board never reloads. Signals or a SignalStore hold selection and UI state, computed signals derive counts, and a permission service answers visibility questions without pretending to be authorisation. Virtualise long columns and keep components OnPush.\n\n**Requirements to pin down first.**\n- Create multiple project boards.\n- Create and edit task cards.\n- Move tasks between columns.\n- Reorder tasks using drag and drop.\n- Assign tasks to users.\n- Support comments and activity history.\n- Display updates made by other users.\n- Support role-based permissions.\n\n**Core frontend concepts.**\n- Angular CDK Drag and Drop.\n- Normalized state management.\n- Optimistic updates.\n- WebSockets for collaborative updates.\n- Role-based UI permissions.\n- Lazy-loaded feature modules or routes.\n- Virtual scrolling.\n- Event-driven state updates.\n- Undo and redo patterns.\n- Change detection optimization.\n\n**Angular structure.**\n- Components: BoardComponent, BoardColumnComponent, TaskCardComponent, TaskDetailsComponent, TaskCommentsComponent, BoardMembersComponent.\n- Services: BoardService, TaskService, PermissionService, CollaborationService.\n- Normalize boards, columns, and tasks.\n- Keep task IDs inside column ordering arrays.\n- Use optimistic updates for drag and drop.\n- Synchronize remote board changes using RxJS.\n\n**Follow-ups to rehearse.**\n- How would you implement drag and drop in Angular?\n- How would you update the UI without reloading the entire board?\n- How would you handle two users moving the same task?\n- How would you implement undo and redo?\n- How would you manage permissions at component level?\n- How would you avoid unnecessary change detection?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/trello or jira/\n  board-component/\n  board-column-component/\n  task-card-component/\n  task-details-component/\n  task-comments-component/\n  board-members-component/\nservices/\n  board-service.service.ts\n  task-service.service.ts\n  permission-service.service.ts\n  collaboration-service.service.ts\n\nstate: Normalize boards, columns, and tasks. Keep task IDs inside column ordering arrays. Use optimistic updates for drag and drop. Synchronize remote board changes using RxJS.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "type BoardState = {\n  tasks: Record<string, Task>;\n  columns: Record<string, string[]>;\n};\n\ndrop(event: CdkDragDrop<string[]>) {\n  moveItemInArray(event.container.data, event.previousIndex, event.currentIndex);\n  this.board.applyOptimisticMove(event);\n  this.collab.send({ kind: 'move', taskId, toColumn, index });\n}",
-          "explanation": "CDK Drag and Drop plus an optimistic move keeps the board responsive; remote moves merge by id so the whole board never reloads. Keep permission checks in a service, never as the only security boundary."
-        }
-      ],
+      "question": "Collaborative Task Management Board (Trello / Jira)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]
@@ -4484,23 +5537,38 @@
     {
       "id": "sd-10",
       "category": "system-design",
-      "difficulty": "medium",
+      "difficulty": "advanced",
       "scenarioBased": true,
       "isMarked": false,
-      "question": "Design Amazon - Large-Scale E-commerce Application",
-      "answer": "**The brief.** Design an e-commerce frontend supporting millions of products, search, filtering, sorting, product details, shopping carts, checkout, and order tracking.\n\n**How I would think about it.** Make the URL the source of truth for search, filters and sort so results are shareable and the back button works; map queryParamMap into a request with switchMap. Images come from a CDN with lazy loading and fixed dimensions, listings are paginated and virtualised past a few hundred rows, and the cart is global, optimistic and persisted across reloads. SSR and hydration make the first paint useful before JavaScript finishes. Redis caching is a backend capability the frontend benefits from but does not control.\n\n**Requirements to pin down first.**\n- Display product listings.\n- Support search and autocomplete.\n- Support multiple filters and sorting.\n- Implement pagination or infinite scrolling.\n- Display product images efficiently.\n- Maintain shopping cart across sessions.\n- Support authentication.\n- Handle checkout and payment.\n- Display live order status.\n\n**Core frontend concepts.**\n- CDN for static assets and product images.\n- Redis-backed server caching consumed through APIs.\n- HTTP caching and cache-control headers.\n- Debouncing search input.\n- URL query parameters for filters and sorting.\n- Cursor-based or offset-based pagination.\n- Lazy loading images.\n- Responsive design.\n- Optimistic cart updates.\n- Route guards.\n- JWT authentication and token refresh.\n- Code splitting.\n- SSR and hydration.\n- Core Web Vitals optimization.\n\n**Angular structure.**\n- Components: ProductListingComponent, ProductCardComponent, ProductDetailsComponent, ProductFiltersComponent, ShoppingCartComponent, CheckoutComponent, OrderTrackingComponent.\n- Services: ProductService, SearchService, CartService, AuthService, PaymentService, OrderService.\n- Maintain cart state globally.\n- Use URL state for search and filters.\n- Cache product details where appropriate.\n- Use signals or NgRx for application state.\n- Use RxJS for API orchestration.\n\n**Follow-ups to rehearse.**\n- How would you optimize a page containing 1,000 products?\n- Why should filters be reflected in URL query parameters?\n- How would you implement debounced search?\n- What is the role of a CDN?\n- What is the difference between browser caching and Redis caching?\n- How would you preserve cart state after refreshing the page?\n- What is SSR and how does it improve initial rendering?\n- How would you prevent duplicate API calls?",
-      "examples": [
-        {
-          "title": "Angular component and service split",
-          "code": "src/app/system-design/amazon/\n  product-listing-component/\n  product-card-component/\n  product-details-component/\n  product-filters-component/\n  shopping-cart-component/\n  checkout-component/\n  order-tracking-component/\nservices/\n  product-service.service.ts\n  search-service.service.ts\n  cart-service.service.ts\n  auth-service.service.ts\n  payment-service.service.ts\n  order-service.service.ts\n\nstate: Maintain cart state globally. Use URL state for search and filters. Cache product details where appropriate. Use signals or NgRx for application state. Use RxJS for API orchestration.",
-          "explanation": "A container component owns fetching and state; presentational children render the view. Services keep protocol and persistence concerns out of templates, and the state choices are stated explicitly so you can defend them."
-        },
-        {
-          "title": "The mechanism that matters",
-          "code": "this.route.queryParamMap.pipe(\n  map((params) => ({ q: params.get('q') ?? '', sort: params.get('sort') ?? 'relevance' })),\n  distinctUntilChanged(),\n  switchMap((query) => this.products.search(query)),\n).subscribe((page) => this.results.set(page));\n\n<img [src]=\"product.image | cdn:'w=300'\" loading=\"lazy\" width=\"300\" height=\"300\" />",
-          "explanation": "URL state plus switchMap deduplicates calls and cancels stale searches. CDN images, virtualised listings, a persisted global cart and SSR for the first paint are the frontend levers; Redis caching is a backend capability you consume, not implement."
-        }
-      ],
+      "question": "E-Commerce Frontend (Amazon)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "sd-11",
+      "category": "system-design",
+      "difficulty": "advanced",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "Video Conferencing (Google Meet / Zoom-style, WebRTC)",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
+      "tags": [
+        "NEW"
+      ]
+    },
+    {
+      "id": "sd-12",
+      "category": "system-design",
+      "difficulty": "advanced",
+      "scenarioBased": true,
+      "isMarked": false,
+      "question": "Real-Time Analytics / Monitoring Dashboard",
+      "answer": "Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.",
+      "examples": [],
       "tags": [
         "NEW"
       ]

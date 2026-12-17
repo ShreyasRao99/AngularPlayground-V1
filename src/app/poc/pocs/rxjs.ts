@@ -67,7 +67,7 @@ readonly results$ = this.term.valueChanges.pipe(
   shareReplay({ bufferSize: 1, refCount: true }),
   takeUntilDestroyed(this.destroyRef),
 );`,
-    covers: ['rxjs-9', 'rxjs-5', 'rxjs-10', 'rxjs-7', 'rxjs-8', 'performance-25'],
+    covers: ['rxjs-9', 'rxjs-5', 'rxjs-10', 'rxjs-7', 'rxjs-8', 'performance-25', 'rxjs-11', 'rxjs-13', 'rxjs-17'],
   },
   {
     id: 'rxjs-subjects-store',
@@ -135,7 +135,7 @@ export class DexFilterService {
     this.filterSubject.next({ ...this.filterSubject.value, type, offset: 0 });
   }
 }`,
-    covers: ['rxjs-3', 'rxjs-2', 'rxjs-1', 'rxjs-6'],
+    covers: ['rxjs-3', 'rxjs-2', 'rxjs-1', 'rxjs-6', 'rxjs-14', 'rxjs-21'],
   },
   {
     id: 'rxjs-combine-forkjoin',
@@ -197,7 +197,7 @@ readonly live$ = combineLatest([list$, type$, featured$]);
 readonly withType$ = featured$.pipe(
   switchMap((featured) => typeFor(featured.types).pipe(withLatestFrom(this.filter$))),
 );`,
-    covers: ['rxjs-4', 'angular-10', 'rxjs-5'],
+    covers: ['rxjs-4', 'angular-10', 'rxjs-5', 'rxjs-16'],
   },
   {
     id: 'rxjs-flattening-operators',
@@ -262,7 +262,7 @@ readonly saving = signal(false);
 
 save$.pipe(exhaustMap((value) => this.save$(value).pipe(finalize(() => this.saving.set(false))))).subscribe();
 // with mergeMap, four fast clicks produce four POSTs.`,
-    covers: ['rxjs-5', 'rxjs-8', 'angular-9'],
+    covers: ['rxjs-5', 'rxjs-8', 'angular-9', 'rxjs-15'],
   },
   {
     id: 'rxjs-share-replay',
@@ -393,7 +393,7 @@ getPokemon(name: string): Observable<Pokemon> {
 // per-source isolation: one failing panel does not lose the healthy ones
 const panel$ = (source: Observable<unknown>, fallback: unknown) =>
   source.pipe(catchError(() => of(fallback)));`,
-    covers: ['rxjs-10', 'rxjs-7', 'angular-19', 'rxjs-4'],
+    covers: ['rxjs-10', 'rxjs-7', 'angular-19', 'rxjs-4', 'rxjs-19'],
   },
   {
     id: 'rxjs-leak-hunt',
@@ -464,6 +464,52 @@ const panel$ = (source: Observable<unknown>, fallback: unknown) =>
 
   // fix 3: let the template do it
   // readonly pokemon$ = this.http.get<Pokemon>(...);  <div>{{ pokemon$ | async }}</div>`,
-    covers: ['rxjs-7', 'performance-12', 'angular-17'],
+    covers: ['rxjs-7', 'performance-12', 'angular-17', 'rxjs-18', 'rxjs-12', 'rxjs-20'],
+  },
+  {
+    id: 'rxjs-operator-puzzle',
+    category: 'rxjs',
+    title: 'Operator puzzles: forkJoin traps, unicast vs shared, and the operator toolbox',
+    summary: 'Hands-on puzzles for the questions people miss in interviews.',
+    durationMinutes: 60,
+    prompt:
+      'Run small, isolated RxJS puzzles: a forkJoin that never completes, a unicast observable that emits different values per subscriber, and a mini operator toolbox (fromEvent, merge/concat/race) so you can explain behaviour instead of memorising names.',
+    endpoints: [
+      { path: '/pokemon/{name}', note: 'Use one real HTTP call to contrast hot/cold and completion' },
+    ],
+    steps: [
+      {
+        title: 'forkJoin never completes',
+        task: 'Recreate the forkJoin + Subject trap: combine an HTTP observable (completes) with a Subject that next()s but never completes. Observe no emission. Fix with take(1)/first() or switch to combineLatest, and explain the completion rule.',
+        learn: 'forkJoin completion semantics',
+      },
+      {
+        title: 'Unicast vs multicast',
+        task: 'Create a cold Observable that generates Math.random() in the producer. Subscribe twice and see different values. Then share it with shareReplay(1) (or a Subject) and confirm subscribers see the same value. Explain "unicast per subscription".',
+        learn: 'Cold/unicast observables and sharing',
+      },
+      {
+        title: 'The operator toolbox',
+        task: 'Build three tiny demos: fromEvent on an input, merge vs concat of two streams, and race between a fast and slow source. For each, predict the order before running. Note where debounceTime/throttleTime fit (you already built search) and when to reach for each.',
+        learn: 'Choosing operators by behaviour (fromEvent/merge/concat/race)',
+      },
+    ],
+    stretch: [
+      'Turn the random-token observable into an HTTP call and show the duplicate-request version of the same bug.',
+      'Add timeout + catchError to the race demo to model a fallback backend.',
+    ],
+    starter: `const user$ = this.http.get('/api/user');
+const liveTicker$ = new Subject<number>();
+
+forkJoin({ user: user$, tick: liveTicker$ }).subscribe(console.log);
+liveTicker$.next(10); // still nothing - why?
+
+const token$ = new Observable<number>(sub => {
+  sub.next(Math.floor(Math.random() * 100));
+  sub.complete();
+});
+token$.subscribe(v => console.log('A', v));
+token$.subscribe(v => console.log('B', v));`,
+    covers: ['rxjs-12', 'rxjs-20', 'rxjs-21', 'rxjs-22'],
   },
 ];
