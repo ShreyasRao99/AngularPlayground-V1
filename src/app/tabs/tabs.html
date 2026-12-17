@@ -1,16 +1,13 @@
-<div class="tabs-scroll">
-  <nav mat-tab-nav-bar [tabPanel]="tabPanel" [disablePagination]="true">
-    @for (link of links; track link.route) {
-      <a
-        mat-tab-link
-        [routerLink]="link.route"
-        routerLinkActive
-        #rla="routerLinkActive"
-        [active]="rla.isActive"
-      >
-        {{ link.label }}
-      </a>
-    }
-  </nav>
-</div>
-<mat-tab-nav-panel #tabPanel></mat-tab-nav-panel>
+<nav class="tabs-scroll" aria-label="Main sections">
+  @for (link of links; track link.route) {
+    <a
+      class="tab-link"
+      [routerLink]="link.route"
+      routerLinkActive="is-active"
+      [routerLinkActiveOptions]="{ exact: false }"
+      ariaCurrentWhenActive="page"
+    >
+      {{ link.label }}
+    </a>
+  }
+</nav>

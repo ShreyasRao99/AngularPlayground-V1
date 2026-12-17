@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import { MatTabsModule } from '@angular/material/tabs';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 interface NavLink {
@@ -8,7 +7,7 @@ interface NavLink {
 }
 
 @Component({
-  imports: [MatTabsModule, RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive],
   selector: 'app-tabs',
   styleUrl: './tabs.css',
   templateUrl: './tabs.html',
