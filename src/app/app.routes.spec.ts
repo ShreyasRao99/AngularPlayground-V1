@@ -46,8 +46,22 @@ describe('app routes', () => {
   it('should resolve the system design index to the list', async () => {
     const { fixture } = await navigate('/system-design');
 
-    expect(outlet(fixture).querySelector('h1')?.textContent).toContain('System Design Questions');
+    expect(outlet(fixture).querySelector('h1')?.textContent).toContain(
+      'System Design Interview Chapters',
+    );
     expect(outlet(fixture).querySelector('li > a')).toBeTruthy();
+  });
+
+  it('should resolve a system design chapter instead of the generic question detail', async () => {
+    const { fixture } = await navigate('/system-design/sd-1');
+    const root = outlet(fixture);
+
+    expect(root.textContent).not.toContain('Chapter not found');
+    expect(root.querySelector('[data-testid="chapter-content"]')).toBeTruthy();
+    expect(root.querySelector('h1')?.textContent).toContain('Collaborative Document Editor');
+    expect(root.querySelector('a[href="/system-design"]')?.textContent).toContain(
+      'All System Design chapters',
+    );
   });
 
   it('should resolve a question detail route with both of its params bound', async () => {
