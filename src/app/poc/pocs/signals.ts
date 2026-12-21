@@ -103,11 +103,16 @@ export const DexStore = signalStore(
     category: 'signals',
     title: 'Effects: when to use them, and when to walk away',
     summary: 'Practise effect, untracked, cleanup and computed in real situations.',
-    durationMinutes: 40,
+    durationMinutes: 30,
     prompt: `Create one component called EffectsComponent and solve each situation below in it.
 Use buttons to change signals and check the console after each click.
 Import effect, computed, signal and untracked from '@angular/core'. No API calls needed.`,
-    endpoints: [],
+    endpoints: [
+      {
+        path: '/pokemon?limit=20',
+        note: 'Optional real source if you want an effect to react to loaded data',
+      },
+    ],
     steps: [
       {
         title: 'Save the filter',
@@ -215,9 +220,9 @@ readonly detail = resource({
   {
     id: 'signals-rxjs-interop',
     category: 'signals',
-    title: 'Signals and Observables: converting both ways',
-    summary: 'Practise toSignal and toObservable in real situations.',
-    durationMinutes: 40,
+    title: 'Bridge Signals and Observables without losing either',
+    summary: 'toSignal, toObservable, initial values and injection context, in one component.',
+    durationMinutes: 30,
     prompt: `Create one component called InteropComponent and solve each situation below in it.
 Import toSignal and toObservable from '@angular/core/rxjs-interop'.
 Show values in the template or log them, and check the result before moving on.`,

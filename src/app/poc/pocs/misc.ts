@@ -134,7 +134,7 @@ Part B makes the app load offline with a service worker.`,
     category: 'misc',
     title: 'Security boundaries: CORS, auth and XSS',
     summary: 'Break and fix CORS, auth and XSS, and see what HTTPS does not solve.',
-    durationMinutes: 40,
+    durationMinutes: 30,
     prompt: `Run the starter as server.js with "node server.js" (port 3000). Run your Angular app on
 port 4200 and create SecurityComponent with a button for each request and an area showing the
 status and response. Keep the Network and Console tabs open.`,

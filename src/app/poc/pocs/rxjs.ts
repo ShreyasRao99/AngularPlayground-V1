@@ -85,14 +85,19 @@ readonly results$ = this.term.valueChanges.pipe(
     title: 'Four Subjects, one script',
     summary:
       'Subject vs BehaviorSubject vs ReplaySubject vs AsyncSubject, compared in the console.',
-    durationMinutes: 20,
+    durationMinutes: 30,
     prompt: `Learn what a subscriber receives from each Subject type, depending on WHEN it subscribes.
 Copy the starter function test() into any component or TypeScript playground. It creates three subscribers:
 - Subscriber A subscribes first, before any value is sent.
 - Subscriber B subscribes late, after 1, 2 and 3 have been sent.
 - Subscriber C subscribes after the Subject has completed.
 The function sends the numbers 1, 2, 3, 4 using next(). In each step, pass a different Subject to test(), guess what A, B and C will print, then check the console.`,
-    endpoints: [],
+    endpoints: [
+      {
+        path: '/pokemon/{name}',
+        note: 'Optional real Observable source; the Subject experiment needs no API calls',
+      },
+    ],
     steps: [
       {
         title: 'Subject',

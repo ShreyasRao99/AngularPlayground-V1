@@ -353,7 +353,12 @@ export class Paginator {
     prompt: `Create StarRatingComponent with 5 star buttons. In a parent component, create
 rating = new FormControl(0), bind it with <app-star-rating [formControl]="rating" />
 and show {{ rating.value }} below it.`,
-    endpoints: [],
+    endpoints: [
+      {
+        path: '/pokemon/{name}',
+        note: 'Optional data source if you want to rate a real Pokémon',
+      },
+    ],
     steps: [
       {
         title: 'Show and click the stars',
