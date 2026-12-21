@@ -332,107 +332,70 @@ export class Paginator {
 // The parent owns the API request state.
 // The paginator never calls the API.`,
 
-    covers: ['angular-5', 'angular-16', 'angular-17', 'angular-1', 'signals-1', 'signals-8', 'angular-36', 'angular-40', 'angular-54'],
+    covers: [
+      'angular-5',
+      'angular-16',
+      'angular-17',
+      'angular-1',
+      'signals-1',
+      'signals-8',
+      'angular-36',
+      'angular-40',
+      'angular-54',
+    ],
   },
   {
     id: 'angular-star-rating',
     category: 'angular',
-    title: 'Star rating component that works inside a form',
-    summary:
-      'Signal inputs for configuration, then ControlValueAccessor for reactive-form integration.',
-    durationMinutes: 75,
-    prompt:
-      'Build a 5-star rating with a hover preview, then make it work inside a reactive form. The hover state must never leak into the saved value.',
-    endpoints: [
-      { path: '/pokemon/{name}', note: 'Persist the rating per Pokémon' },
-      { path: '/pokemon?limit=', note: 'Show the average rating in a summary row' },
-    ],
+    title: 'Star rating that works with a FormControl',
+    summary: 'Build a 5-star rating and connect it with ControlValueAccessor.',
+    durationMinutes: 30,
+    prompt: `Create StarRatingComponent with 5 star buttons. In a parent component, create
+rating = new FormControl(0), bind it with <app-star-rating [formControl]="rating" />
+and show {{ rating.value }} below it.`,
+    endpoints: [],
     steps: [
       {
-        title: 'Star rating component',
-        task: 'A 5-star rating with hover preview, usable in a form. Start with a local signal for the value and transformed input() values for max and readonly. Then implement ControlValueAccessor for reactive forms. Do not combine model() as the public value API with ControlValueAccessor for the same value; choose one integration contract for each usage.',
-        learn: '@Input and @Output, and how the signal APIs change them',
+        title: 'Show and click the stars',
+        task: 'Keep the selected number in a value signal. Clicking the 3rd star fills stars 1 to 3.',
+        learn: 'Signals and event binding',
       },
       {
-        title: 'Local hover state plus one computed',
-        task: 'Keep a local signal for the hovered star, and a computed for what to display (hover preview while hovering, actual value otherwise). The computed is what the template reads, so the rule "hover never becomes the value" lives in one readable line instead of scattered ngIfs.',
-        learn: 'Data binding and derived state',
+        title: 'Hover preview',
+        task: 'Add a hovered signal and display = computed(() => hovered() ?? value()). Hovering previews the stars, and moving away restores the selected rating.',
+        learn: 'computed() for derived state',
       },
       {
-        title: 'Make it form-compatible',
-        task: 'Wrap it in a form with FormControl and control.valueChanges. Then add NG_VALUE_ACCESSOR to the star component: writeValue, registerOnChange, registerOnTouched, setDisabledState. Push the value from registerOnChange, never by writing to the control directly, and decide whether 0 is valid; add Validators.min(1) if a rating is required, or leave 0 valid for an optional rating.',
-        learn: 'Reusable form input that works with ngModel and reactive forms',
+        title: 'Connect the FormControl',
+        task: 'Implement writeValue, registerOnChange and registerOnTouched, and provide NG_VALUE_ACCESSOR. Expected: clicking updates rating.value, hovering does not, and rating.setValue(4) fills 4 stars.',
+        learn: 'ControlValueAccessor',
+      },
+      {
+        title: 'Disable it',
+        task: 'Add a button that calls rating.disable(). Implement setDisabledState so the stars cannot be clicked.',
+        learn: 'How a form disables a custom control',
       },
     ],
-    stretch: [
-      'Half stars by splitting each star into two hit areas and storing 0.5 steps.',
-      'Keyboard support: arrow keys change the value, Home resets, Space sets it.',
-      'Use a labelled radiogroup with an accessible name for each star and aria-checked/aria-pressed state; do not put interactive buttons inside an element with role="slider".',
-      'Disable the component from the parent form and see setDisabledState fire.',
-    ],
+    stretch: ['Make the number of stars configurable with input(5).'],
     starter: `@Component({
   selector: 'app-star-rating',
-  imports: [Icon],
-  providers: [
-    {
-      provide: NG_VALUE_ACCESSOR,
-      useExisting: forwardRef(() => StarRating),
-      multi: true,
-    },
-  ],
   template: \`
-    <div role="group" aria-label="Pokémon rating">
-
-      @for (star of stars(); track star) {
-        <button
-          type="button"
-          [disabled]="readonly() || disabled()"
-          [class.on]="star <= display()"
-          [attr.aria-pressed]="star === value()"
-          [attr.aria-label]="star + ' out of ' + max()"
-          (mouseenter)="hovered.set(star)"
-          (mouseleave)="hovered.set(null)"
-          (click)="commit(star)"
-        >
-          {{ star <= display() ? 'star' : 'star_outline' }}
-        </button>
-      }
-    </div>
+    @for (star of stars; track star) {
+      <button type="button">{{ star <= display() ? '★' : '☆' }}</button>
+    }
   \`,
+  // TODO: provide NG_VALUE_ACCESSOR
 })
-export class StarRating implements ControlValueAccessor {
-  readonly max = input(5, { transform: numberAttribute });
-  readonly readonly = input(false, { transform: booleanAttribute });
+export class StarRatingComponent implements ControlValueAccessor {
+  readonly stars = [1, 2, 3, 4, 5];
+  readonly value = signal(0);
+  readonly hovered = signal<number | null>(null);
+  readonly display = computed(() => this.hovered() ?? this.value());
 
-  protected readonly value = signal(0);
-  protected readonly hovered = signal<number | null>(null);
-  protected readonly disabled = signal(false);
-  protected readonly stars = computed(() => Array.from({ length: this.max() }, (_, i) => i + 1));
-  protected readonly display = computed(() => this.hovered() ?? this.value());
-
-  private onChange: (value: number) => void = () => {};
-  private onTouched: () => void = () => {};
-
-  writeValue(value: number | null): void {
-    this.value.set(value ?? 0);
-  }
-  registerOnChange(fn: (value: number) => void): void {
-    this.onChange = fn;
-  }
-  registerOnTouched(fn: () => void): void {
-    this.onTouched = fn;
-  }
-  setDisabledState(isDisabled: boolean): void {
-    this.disabled.set(isDisabled);
-  }
-
-  protected commit(star: number): void {
-    if (this.disabled() || this.readonly()) return;
-    const nextValue = this.value() === star ? 0 : star;
-    this.value.set(nextValue);
-    this.onChange(nextValue);
-    this.onTouched();
-  }
+  writeValue(value: number | null): void {}
+  registerOnChange(fn: (value: number) => void): void {}
+  registerOnTouched(fn: () => void): void {}
+  setDisabledState(isDisabled: boolean): void {}
 }`,
     covers: ['angular-5', 'angular-2', 'angular-12', 'angular-22'],
   },
@@ -528,7 +491,15 @@ export class TodoStore {
     );
   }
 }`,
-    covers: ['angular-1', 'angular-2', 'angular-16', 'signals-3', 'signals-1', 'angular-70', 'angular-24'],
+    covers: [
+      'angular-1',
+      'angular-2',
+      'angular-16',
+      'signals-3',
+      'signals-1',
+      'angular-70',
+      'angular-24',
+    ],
   },
   {
     id: 'angular-filter-store',
@@ -680,7 +651,16 @@ const nameTaken: AsyncValidatorFn = (control) => {
 };
 
 form = new FormGroup({ name: new FormControl('', { asyncValidators: [nameTaken], updateOn: 'change' }) });`,
-    covers: ['angular-25', 'angular-13', 'angular-22', 'angular-12', 'angular-33', 'angular-65', 'angular-64', 'angular-63'],
+    covers: [
+      'angular-25',
+      'angular-13',
+      'angular-22',
+      'angular-12',
+      'angular-33',
+      'angular-65',
+      'angular-64',
+      'angular-63',
+    ],
   },
   {
     id: 'angular-interceptors',
@@ -752,47 +732,15 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) =>
 // http.get('/pokemon/missingno', {
 //   context: new HttpContext().set(HIDE_SPINNER, true),
 // })`,
-    covers: ['angular-19', 'angular-31', 'angular-30', 'angular-34', 'angular-49', 'angular-69', 'angular-74'],
-  },
-  {
-    id: 'angular-architecture-migration',
-    category: 'angular',
-    title: 'Architecture, migration and modern Angular choices',
-    summary: 'A planning POC: structure a feature domain, plan upgrades, and pick modern APIs.',
-    durationMinutes: 75,
-    prompt:
-      'Do a hands-on architecture pass over the Pokédex: carve a feature domain, sketch a migration plan to modern Angular, and justify modern choices (standalone, signals, zoneless, SSR/hydration, SignalStore/NgRx). This is a design+code exercise, not a single widget.',
-    endpoints: [
-      { path: '/pokemon?limit=20', note: 'Use the list feature as the domain you restructure' },
+    covers: [
+      'angular-19',
+      'angular-31',
+      'angular-30',
+      'angular-34',
+      'angular-49',
+      'angular-69',
+      'angular-74',
     ],
-    steps: [
-      {
-        title: 'Feature domain boundaries',
-        task: 'Move list/detail into a feature folder with its own routes, data-access service, and models. Add a lint-style rule (or document it) that other features cannot import its internals. Compare with a type-based shared/ dumping ground.',
-        learn: 'Feature domains and preventing shared-code sprawl',
-      },
-      {
-        title: 'Migration plan',
-        task: 'Write a stepwise plan to move an older Angular app to current: standalone + control flow + signals, then zoneless, then SSR/hydration where it fits. Include PrimeNG->Material strangler approach (wrappers, one slice at a time) and branch/flag strategy.',
-        learn: 'Upgrade/migration planning and library migration',
-      },
-      {
-        title: 'Modern choices checklist',
-        task: 'For one feature, decide: standalone route (loadComponent), signal inputs/outputs, OnPush/zoneless, provideHttpClient interceptors, functional guards, afterNextRender for DOM libs. Note what changes vs NgModule/constructor/Zone.js era and where NgRx Store vs Signal Store fits.',
-        learn: 'Modern Angular APIs and trade-offs',
-      },
-    ],
-    stretch: [
-      'Add a micro-frontend boundary sketch (Module Federation/native federation) and say when NOT to use it.',
-      'Document a11y/perf report checklist for the feature.',
-    ],
-    starter: `// feature routes
-export const POKEDEX_ROUTES: Routes = [
-  { path: '', loadComponent: () => import('./pages/list').then(m => m.ListPage) },
-  { path: ':name', loadComponent: () => import('./pages/detail').then(m => m.DetailPage) },
-];
-// app.config: provideRouter(routes), provideHttpClient(withInterceptors([...]))`,
-    covers: ['angular-27', 'angular-29', 'angular-32', 'angular-37', 'angular-44', 'angular-45', 'angular-50', 'angular-51', 'angular-52', 'angular-53', 'angular-56', 'angular-76', 'angular-77'],
   },
   {
     id: 'angular-route-guards',
@@ -864,7 +812,15 @@ export const POKEDEX_ROUTES: Routes = [
 // @if (auth.isAdmin()) {
 //   <a routerLink="/reports">Reports</a>
 // }`,
-    covers: ['angular-15', 'angular-41', 'angular-14', 'angular-66', 'angular-67', 'angular-68', 'angular-75'],
+    covers: [
+      'angular-15',
+      'angular-41',
+      'angular-14',
+      'angular-66',
+      'angular-67',
+      'angular-68',
+      'angular-75',
+    ],
   },
   {
     id: 'angular-directive-pipe',
@@ -921,7 +877,16 @@ export class PokemonWeight implements PipeTransform {
     return '';
   }
 }`,
-    covers: ['angular-3', 'angular-35', 'angular-2', 'angular-38', 'angular-59', 'angular-60', 'angular-61', 'angular-62'],
+    covers: [
+      'angular-3',
+      'angular-35',
+      'angular-2',
+      'angular-38',
+      'angular-59',
+      'angular-60',
+      'angular-61',
+      'angular-62',
+    ],
   },
   {
     id: 'angular-browse-page',
