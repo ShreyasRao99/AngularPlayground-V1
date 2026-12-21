@@ -67,137 +67,88 @@ readonly results$ = this.term.valueChanges.pipe(
   shareReplay({ bufferSize: 1, refCount: true }),
   takeUntilDestroyed(this.destroyRef),
 );`,
-    covers: ['rxjs-9', 'rxjs-5', 'rxjs-10', 'rxjs-7', 'rxjs-8', 'performance-25', 'rxjs-11', 'rxjs-13', 'rxjs-17'],
+    covers: [
+      'rxjs-9',
+      'rxjs-5',
+      'rxjs-10',
+      'rxjs-7',
+      'rxjs-8',
+      'performance-25',
+      'rxjs-11',
+      'rxjs-13',
+      'rxjs-17',
+    ],
   },
   {
-    id: 'rxjs-subjects-store',
+    id: 'rxjs-subjects',
     category: 'rxjs',
-    title: 'A filter store out of Subjects',
-    summary: 'Promise vs Observable, cold vs hot, and the four Subject variants.',
-    durationMinutes: 60,
-    prompt:
-      'Build the shared filter state for the dex - sidebar filters and a results table both read it - using RxJS primitives first. Know exactly which Subject variant you chose and why.',
-    endpoints: [{ path: '/pokemon?limit=', note: 'Re-queried whenever the filter changes' }],
-    steps: [
-      {
-        title: 'Feel the difference from a Promise',
-        task: 'Write one async function that fetches the list and one Observable that does the same. Then subscribe to the Observable twice and count the requests: two. That is the crux - a Promise settles once, an Observable is a stream and every subscription re-runs the work.',
-        learn: 'What is an Observable and how is it different from a Promise',
-      },
-      {
-        title: 'Build the cold version, then fix it',
-        task: 'Return the http call straight from a method and subscribe twice: two HTTP requests. Then pipe through shareReplay({ bufferSize: 1, refCount: true }) and confirm one request for both subscribers. Explain in one sentence what sharing changes and what it does not (late subscribers).',
-        learn: 'Difference between cold and hot Observables',
-      },
-      {
-        title: 'Compare the four Subjects',
-        task: 'Hold the filter in each variant in turn and log what a late subscriber receives: Subject gets nothing, BehaviorSubject gets the current value immediately, ReplaySubject(2) gets the last two, AsyncSubject emits nothing until it completes and then only the last value. Use each where it makes sense: plain Subject for search events, BehaviorSubject for the filter, ReplaySubject for a cached request, AsyncSubject for "give me the finished index".',
-        learn:
-          'Explain Subjects, BehaviorSubject, ReplaySubject and AsyncSubject with a common use case',
-      },
-      {
-        title: 'One writable source of truth',
-        task: 'Expose the filter as a private BehaviorSubject and a public filter$ (readonly, so nobody calls next on it from a component). Add setType() as the only write path. This is the single-source-of-truth rule in RxJS form.',
-        learn: 'Sharing state between components',
-      },
-      {
-        title: 'Derive, do not store',
-        task: 'Build the filtered list, the result count and the loading flag with map / combineLatest / switchMap instead of extra Subjects that someone has to keep in sync. Then justify your choice honestly: if the app is signal-based, say where you would stop and move to a signal store instead.',
-        learn: 'When Observables are the right tool',
-      },
-    ],
-    stretch: [
-      'Add scan() so the filter can carry a history, and explain why a reducer would not be right here.',
-      'Turn the store into a signalStore and note which parts got simpler.',
-      'Use a ReplaySubject to survive a route change and re-subscribe on return.',
-      'Compare BehaviorSubject with a signal holding the same value, including late-subscriber behaviour.',
-    ],
-    starter: `@Injectable({ providedIn: 'root' })
-export class DexFilterService {
-  // private writable, public readonly: one write path
-  private readonly filterSubject = new BehaviorSubject<DexFilter>(initialFilter);
-  readonly filter$ = this.filterSubject.asObservable();
-
-  // derived, never stored twice
-  readonly results$ = this.filter$.pipe(
-    distinctUntilChanged(isSameFilter),
-    tap(() => this.loadingSubject.next(true)),
-    switchMap((filter) =>
-      this.http.get<PokemonList>(\`\${BASE}/pokemon\`, { params: toParams(filter) }).pipe(
-        finalize(() => this.loadingSubject.next(false)),
-      ),
-    ),
-    shareReplay({ bufferSize: 1, refCount: true }),
-    retry({ count: 2, delay: (_, attempt) => timer(attempt * 500) }),
-  );
-
-  setType(type: string): void {
-    this.filterSubject.next({ ...this.filterSubject.value, type, offset: 0 });
-  }
-}`,
-    covers: ['rxjs-3', 'rxjs-2', 'rxjs-1', 'rxjs-6', 'rxjs-14', 'rxjs-21'],
-  },
-  {
-    id: 'rxjs-combine-forkjoin',
-    category: 'rxjs',
-    title: 'A dashboard assembled from three endpoints',
-    summary: 'forkJoin vs combineLatest vs withLatestFrom vs merge, side by side.',
-    durationMinutes: 45,
-    prompt:
-      'A dashboard shows three panels from three endpoints. The rules are: show the dashboard only when all three have arrived, and refresh it if any one of them changes. Pick the operator and defend the choice.',
+    title: 'Four Subjects, one script',
+    summary:
+      'Subject vs BehaviorSubject vs ReplaySubject vs AsyncSubject, compared in the console.',
+    durationMinutes: 30,
+    prompt: `Learn what a subscriber receives from each Subject type, depending on WHEN it subscribes.
+Copy the starter function test() into any component or TypeScript playground. It creates three subscribers:
+- Subscriber A subscribes first, before any value is sent.
+- Subscriber B subscribes late, after 1, 2 and 3 have been sent.
+- Subscriber C subscribes after the Subject has completed.
+The function sends the numbers 1, 2, 3, 4 using next(). In each step, pass a different Subject to test(), guess what A, B and C will print, then check the console.`,
     endpoints: [
-      { path: '/pokemon?limit=20', note: 'Panel 1: the list' },
-      { path: '/type/fire', note: 'Panel 2: type matchup' },
-      { path: '/pokemon-species/bulbasaur', note: 'Panel 3: the featured species' },
+      {
+        path: '/pokemon/{name}',
+        note: 'Optional real Observable source; the Subject experiment needs no API calls',
+      },
     ],
     steps: [
       {
-        title: 'Get all three, then show the dashboard',
-        task: 'Pipe the three requests through forkJoin and confirm nothing renders until all three emit, and the dashboard re-emits whenever any source changes because the whole chain re-subscribes. Then swap one endpoint for a request that never completes and watch the dashboard never appear - that is the difference between forkJoin and combineLatest.',
-        learn: 'When should you use combineLatest and forkJoin',
+        title: 'Subject',
+        task: 'Call test(new Subject<number>()). Expected: subscriber A prints 1,2,3,4. Subscriber B prints only 4. Subscriber C prints only "done".',
+        learn: 'A Subject keeps no past values',
       },
       {
-        title: 'Emit as soon as each panel lands',
-        task: 'Use combineLatest instead and show the panels filling in one at a time, and that it emits immediately if a source already has a value. Explain the cost: a source that never emits blocks everything forever, so pair it with a timeout when the input can be empty.',
-        learn: 'combineLatest and its blocking behaviour',
+        title: 'BehaviorSubject',
+        task: 'Call test(new BehaviorSubject<number>(0)), where 0 is the initial value. Expected: A prints 0,1,2,3,4. B prints 3,4. C prints only "done".',
+        learn: 'A BehaviorSubject gives new subscribers the current value',
       },
       {
-        title: 'Combine without triggering',
-        task: 'For the "featured Pokémon" panel, you want the type data whenever the featured Pokémon changes, but you do not want the type request to re-fire when the type selection changes. Use withLatestFrom (and explain the mirror image, combineLatestWith) and prove which input triggers the request.',
-        learn: 'withLatestFrom',
+        title: 'ReplaySubject',
+        task: 'Call test(new ReplaySubject<number>(2)), where 2 is how many past values to keep. Expected: A prints 1,2,3,4. B prints 2,3,4. C prints 3,4, then "done".',
+        learn: 'A ReplaySubject replays the last N values, even after completion',
       },
       {
-        title: 'Concatenate independent sources',
-        task: 'Wire the "recently viewed" log, the live search results and a periodic refresh into one stream with merge, then split by a tag with mergeMap. Show that merge interleaves while concat keeps order, and pick merge for unrelated live sources.',
-        learn: 'merge and mergeMap for independent sources',
+        title: 'AsyncSubject',
+        task: 'Call test(new AsyncSubject<number>()). Expected: A, B and C each print only 4, then "done". Now remove the subject.complete() line and run again: nothing is printed.',
+        learn: 'An AsyncSubject sends only the last value, and only on completion',
       },
       {
-        title: 'Refresh one panel only',
-        task: 'Give each panel its own switchMap trigger (a refresh Subject) combined with the shared filter, so refreshing the type panel does not refetch the species panel. Explain why you did not put all three behind one subject.',
-        learn: 'Choosing the scope of a refresh',
+        title: 'Pick the right one',
+        task: 'Which Subject would you use for: (1) a save button click, (2) the logged-in user, (3) the last 5 chat messages, (4) a config that is loaded once? Write one line of reasoning for each.',
+        learn: 'Common use case for each Subject',
       },
     ],
     stretch: [
-      'Add a timeout to every panel and render a per-panel error so one failure does not blank the dashboard.',
-      'Show what forkJoin({ results: a$, ... }) does with keyed results.',
-      'Use combineLatestWith to get the same behaviour with the trigger on the other side.',
-      'Render each panel independently as it arrives and mark the dashboard "partial" until it is complete.',
+      'Make a private BehaviorSubject, expose it with asObservable(), and confirm that next() cannot be called on the exposed one.',
+      'Replace complete() with error() and compare what subscriber C receives for each Subject type.',
     ],
-    starter: `const list$ = this.http.get<PokemonList>(\`\${BASE}/pokemon\`, { params: { limit: 20 } });
-const type$ = this.http.get<Type>(\`\${BASE}/type/fire\`);
-const featured$ = this.http.get<Pokemon>(\`\${BASE}/pokemon/bulbasaur\`);
+    starter: `function test(subject: Subject<number>) {
+  const subscriber = (name: string) => ({
+    next: (value: number) => console.log(name, value),
+    complete: () => console.log(name, 'done'),
+  });
 
-// all three must complete, then the dashboard renders
-readonly dashboard$ = forkJoin({ list: list$, type: type$, featured: featured$ });
+  subject.subscribe(subscriber('A'));   // A: subscribes first
 
-// emits as each arrives; never emits if a source never does
-readonly live$ = combineLatest([list$, type$, featured$]);
+  subject.next(1);
+  subject.next(2);
+  subject.next(3);
 
-// type$ re-read on every featured$ emission, but never triggers a request itself
-readonly withType$ = featured$.pipe(
-  switchMap((featured) => typeFor(featured.types).pipe(withLatestFrom(this.filter$))),
-);`,
-    covers: ['rxjs-4', 'angular-10', 'rxjs-5', 'rxjs-16'],
+  subject.subscribe(subscriber('B'));   // B: subscribes late
+
+  subject.next(4);
+  subject.complete();
+
+  subject.subscribe(subscriber('C'));   // C: subscribes after completion
+}`,
+    covers: ['rxjs-3'],
   },
   {
     id: 'rxjs-flattening-operators',
@@ -268,132 +219,45 @@ save$.pipe(exhaustMap((value) => this.save$(value).pipe(finalize(() => this.savi
     id: 'rxjs-share-replay',
     category: 'rxjs',
     title: 'Stop asking for the same Pokémon six times',
-    summary: 'share vs shareReplay vs refCount, proven with a request counter.',
-    durationMinutes: 30,
-    prompt:
-      'Six places in the app need the same Pokémon detail. Build the cache with Observables and measure the request count for every variation.',
-    endpoints: [{ path: '/pokemon/{name}', note: 'The request being shared and cached' }],
+    summary: 'share vs shareReplay vs refCount, verified in the Network tab.',
+    durationMinutes: 15,
+    prompt: `Create one component with no UI. Define a single pokemon$ field using
+HttpClient.get('https://pokeapi.co/api/v2/pokemon/pikachu') and subscribe to it in ngOnInit.
+Open DevTools > Network, filter by Fetch/XHR, tick "Disable cache" and count the requests.`,
+    endpoints: [{ path: '/pokemon/{name}', note: 'The request being shared' }],
     steps: [
       {
-        title: 'Count the damage',
-        task: 'Subscribe to the same cold HTTP observable from three components and open the page. Count the requests: three. This is the default and it is the bug.',
-        learn: 'What sharing is for',
+        title: 'No sharing',
+        task: 'Subscribe three times at once, and a fourth time after 3s with setTimeout. Expected: 4 requests.',
+        learn: 'Cold observables',
       },
       {
         title: 'share',
-        task: 'Add share() so concurrent subscribers share one execution and the result is multicast. Confirm three concurrent subscribers cause one request, then unsubscribe one and confirm the others keep working. Explain that share() replays nothing: a subscriber that arrives after completion gets nothing unless the source is already hot.',
+        task: 'Add share() to pokemon$. Expected: 2 requests (one shared by the first three, one for the late subscriber).',
         learn: 'What is the purpose of share()',
       },
       {
         title: 'shareReplay',
-        task: 'Switch to shareReplay({ bufferSize: 1 }) and show a late subscriber instantly receiving the cached value with no new request. Then try bufferSize: 0 and confirm the late subscriber gets nothing, and bufferSize: Infinity and note the memory cost of holding every value.',
+        task: 'Replace it with shareReplay({ bufferSize: 1, refCount: false }). Expected: 1 request.',
         learn: 'What is the purpose of shareReplay()',
       },
       {
-        title: 'refCount, and the choice nobody makes on purpose',
-        task: 'With refCount: true, when the last subscriber leaves, the connection to the source is torn down and the next subscriber re-runs everything - including the HTTP call. With refCount: false, the subscription stays alive forever and the cache survives navigation. Try both, count the requests, and pick one per app and say why.',
-        learn: 'What is refCount()',
-      },
-      {
-        title: 'Bound the cache',
-        task: 'Add an eviction policy so a long session cannot keep 1000 entries: LRU, TTL, or clear the cache when the route changes. Measure the memory you were retaining with performance.memory (Chromium only) before and after.',
-        learn: 'Cache eviction and memory',
+        title: 'refCount',
+        task: 'Now subscribe, unsubscribe immediately, and subscribe again after 1s. Run with refCount: false (expected: 1 request), then refCount: true (expected: 2, the first canceled).',
+        learn: 'What is refCount',
       },
     ],
     stretch: [
-      'Add a reset() to the cache and call it on logout.',
-      'Compare shareReplay with caching in a plain Map inside the service.',
-      'Show the resetOnRefCountZero option and when it saves you.',
-      'Share a stream of search results across three panels and count the requests.',
+      'Wrap it in getPokemon(name) with a Map cache, call it twice each for two names, and expect 2 requests.',
     ],
-    starter: `private readonly cache$ = new Map<string, Observable<Pokemon>>();
+    starter: `private readonly pokemon$ = this.http
+  .get('https://pokeapi.co/api/v2/pokemon/pikachu')
+  .pipe(); // add the operator here
 
-getPokemon(name: string): Observable<Pokemon> {
-  const key = name.toLowerCase();
-  const cached = this.cache$.get(key);
-  if (cached) return cached;
-
-  const shared$ = this.http.get<Pokemon>(\`\${BASE}/pokemon/\${key}\`).pipe(
-    catchError((error) => {
-      this.cache$.delete(key); // never cache a failure
-      return throwError(() => error);
-    }),
-    shareReplay({
-      bufferSize: 1, // keep only the latest value for late subscribers
-      refCount: false, // keep it cached even with zero subscribers
-    }),
-  );
-
-  this.cache$.set(key, shared$);
-  return shared$.pipe(finalize(() => {})); // TODO: what happens when everyone leaves?
+ngOnInit() {
+  this.pokemon$.subscribe();
 }`,
     covers: ['rxjs-6', 'performance-14', 'performance-12', 'rxjs-2'],
-  },
-  {
-    id: 'rxjs-error-handling',
-    category: 'rxjs',
-    title: 'Make a flaky endpoint survivable',
-    summary: 'catchError placement, retry with backoff, and per-request isolation.',
-    durationMinutes: 60,
-    prompt:
-      'The PokéAPI rate-limits and occasionally 500s. Your dashboard has four panels. One panel failing must not take down the other three, and a retry storm must not make it worse.',
-    endpoints: [
-      { path: '/pokemon/{name}', note: '404 - a permanent failure that must not retry' },
-      { path: '/pokemon?limit=200', note: 'Intermittent failure - a good retry candidate' },
-    ],
-    steps: [
-      {
-        title: 'See the default behaviour',
-        task: 'Let an HTTP error propagate with no handler and log it. Explain that the error terminates the whole stream: a later successful response will never arrive, so a component bound to that observable is stuck forever. That is the single most important thing about RxJS errors.',
-        learn: 'What happens when an Observable errors',
-      },
-      {
-        title: 'catchError in two positions',
-        task: 'Place catchError inside the inner stream (per request) and outside the whole pipeline (per subscription). Show the difference: inside, the stream survives and emits EMPTY for that one failure; outside, only the current subscription dies and a resubscribe starts clean. Use inside for a list item, outside for a long-lived stream you want to restart.',
-        learn: 'When would you use catchError',
-      },
-      {
-        title: 'Retry only what is worth retrying',
-        task: 'Add retry({ count: 2 }) and confirm two immediate retries. Then retry({ count: 3, delay: (_, attempt) => timer(attempt * 500) }) for exponential backoff. Crucially, skip retry on 404 - retrying a permanent failure is pure waste - and show how to write that condition.',
-        learn: 'retry and retry with a delay',
-      },
-      {
-        title: 'Isolate the panels',
-        task: 'Build four panels where each has its own error state, using forkJoin plus a per-source catchError returning a fallback value. Then show the naive version where one catchError on the merged stream loses the three healthy panels too.',
-        learn: 'Error isolation across a composed dashboard',
-      },
-      {
-        title: 'Finish the lifecycle operators',
-        task: 'Add timeout({ each: 5000 }) so a hanging request becomes an error, and takeUntil(destroy$) so navigating away is not an unhandled error. Explain why a never-completing request is a leak even though no error was thrown.',
-        learn: 'timeout, takeUntil and completion',
-      },
-    ],
-    stretch: [
-      'Build a retry policy that gives up on 4xx but retries 5xx and network errors.',
-      'Add jitter to the backoff so 100 users do not retry in lockstep.',
-      'Show the difference between retryWhen and the delay form of retry.',
-      'Turn an error into a UI state with a discriminated union and render it.',
-    ],
-    starter: `const list$ = this.http.get<PokemonList>(\`\${BASE}/pokemon\`, { params: { limit: 200 } }).pipe(
-  timeout({ each: 5000 }),
-  retry({
-    count: 3,
-    delay: (error, attempt) => {
-      if (error.status < 500) throw error; // never retry a permanent failure
-      return timer(attempt * 500); // backoff between attempts
-    },
-  }),
-  catchError((error) => {
-    console.error('list failed', error.status);
-    return of({ count: 0, results: [] }); // keep the dashboard alive
-  }),
-  takeUntil(this.destroy$),
-);
-
-// per-source isolation: one failing panel does not lose the healthy ones
-const panel$ = (source: Observable<unknown>, fallback: unknown) =>
-  source.pipe(catchError(() => of(fallback)));`,
-    covers: ['rxjs-10', 'rxjs-7', 'angular-19', 'rxjs-4', 'rxjs-19'],
   },
   {
     id: 'rxjs-leak-hunt',
@@ -465,51 +329,5 @@ const panel$ = (source: Observable<unknown>, fallback: unknown) =>
   // fix 3: let the template do it
   // readonly pokemon$ = this.http.get<Pokemon>(...);  <div>{{ pokemon$ | async }}</div>`,
     covers: ['rxjs-7', 'performance-12', 'angular-17', 'rxjs-18', 'rxjs-12', 'rxjs-20'],
-  },
-  {
-    id: 'rxjs-operator-puzzle',
-    category: 'rxjs',
-    title: 'Operator puzzles: forkJoin traps, unicast vs shared, and the operator toolbox',
-    summary: 'Hands-on puzzles for the questions people miss in interviews.',
-    durationMinutes: 60,
-    prompt:
-      'Run small, isolated RxJS puzzles: a forkJoin that never completes, a unicast observable that emits different values per subscriber, and a mini operator toolbox (fromEvent, merge/concat/race) so you can explain behaviour instead of memorising names.',
-    endpoints: [
-      { path: '/pokemon/{name}', note: 'Use one real HTTP call to contrast hot/cold and completion' },
-    ],
-    steps: [
-      {
-        title: 'forkJoin never completes',
-        task: 'Recreate the forkJoin + Subject trap: combine an HTTP observable (completes) with a Subject that next()s but never completes. Observe no emission. Fix with take(1)/first() or switch to combineLatest, and explain the completion rule.',
-        learn: 'forkJoin completion semantics',
-      },
-      {
-        title: 'Unicast vs multicast',
-        task: 'Create a cold Observable that generates Math.random() in the producer. Subscribe twice and see different values. Then share it with shareReplay(1) (or a Subject) and confirm subscribers see the same value. Explain "unicast per subscription".',
-        learn: 'Cold/unicast observables and sharing',
-      },
-      {
-        title: 'The operator toolbox',
-        task: 'Build three tiny demos: fromEvent on an input, merge vs concat of two streams, and race between a fast and slow source. For each, predict the order before running. Note where debounceTime/throttleTime fit (you already built search) and when to reach for each.',
-        learn: 'Choosing operators by behaviour (fromEvent/merge/concat/race)',
-      },
-    ],
-    stretch: [
-      'Turn the random-token observable into an HTTP call and show the duplicate-request version of the same bug.',
-      'Add timeout + catchError to the race demo to model a fallback backend.',
-    ],
-    starter: `const user$ = this.http.get('/api/user');
-const liveTicker$ = new Subject<number>();
-
-forkJoin({ user: user$, tick: liveTicker$ }).subscribe(console.log);
-liveTicker$.next(10); // still nothing - why?
-
-const token$ = new Observable<number>(sub => {
-  sub.next(Math.floor(Math.random() * 100));
-  sub.complete();
-});
-token$.subscribe(v => console.log('A', v));
-token$.subscribe(v => console.log('B', v));`,
-    covers: ['rxjs-12', 'rxjs-20', 'rxjs-21', 'rxjs-22'],
   },
 ];
