@@ -11,7 +11,6 @@ export const POC_STEP_QUESTIONS: Record<string, readonly string[]> = {
   'angular-custom-input': ['angular-5', 'angular-5', 'angular-2', 'angular-12', 'angular-12'],
   'angular-todo-app': ['angular-1', 'signals-3', 'signals-3', 'angular-1', 'angular-16'],
   'angular-filter-store': ['angular-4', 'angular-8', 'angular-4', 'angular-2'],
-  'angular-runtime-forms': ['angular-25', 'angular-13', 'angular-22', 'angular-12'],
   'angular-interceptors': ['angular-19', 'angular-19', 'angular-19', 'angular-31'],
   'angular-route-guards': ['angular-15', 'angular-41', 'angular-41', 'angular-14'],
   'angular-directive-pipe': ['angular-3', 'angular-3', 'angular-35', 'angular-3'],
