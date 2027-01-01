@@ -147,7 +147,7 @@ export function createPokemonFetcher(http: HttpClient) {
 }
 
 // Inject HttpClient in an Angular service and create the fetcher there.
-// Do not return the Map itself.`,covers:[`js-3`,`js-1`,`js-2`,`js-15`,`js-27`,`js-37`]},{id:`js-modules-lazy`,category:`javascript`,title:`Organise an Angular Pokédex into modules and lazy-loaded routes`,summary:`Separate responsibilities with Angular services and load the Pokémon detail feature on demand.`,durationMinutes:60,prompt:`Refactor the Pokédex so its code is organised by responsibility and the Pokémon detail feature is loaded only when the user navigates to it. Use Angular services and feature files for normal application structure, and use Angular Router lazy loading rather than manually importing and rendering DOM modules.`,endpoints:[{path:`/pokemon?limit=20`,note:`Loaded eagerly, needed for the grid`},{path:`/pokemon/{name}`,note:`Loaded lazily, needed by the detail view only`}],steps:[{title:`Split by responsibility, not by size`,task:`Separate API access, display formatting and UI rendering by responsibility. Keep HTTP calls in an injectable API service, put reusable pure formatting functions in a utility file, and keep rendering in Angular components and templates. Import only what each file needs. Confirm that the formatting utility accepts plain data and does not depend on HttpClient or a component.`,learn:`ES modules and named vs default exports`},{title:`Load the detail view lazily`,task:`Move the Pokémon detail page into a separate standalone component or feature route. Configure the Angular Router with loadComponent() or loadChildren() so the detail feature is loaded only when the user navigates to that route. Open the browser Network panel and inspect the JavaScript chunks before and after navigating to a detail page. Explain the difference between lazy loading a route and manually calling import() inside a click handler.`,learn:`Dynamic import() and code splitting at module level`},{title:`Let the module graph tell you the truth`,task:`Create a small experiment using top-level await in a native ES module and compare it with calling an async function later. Observe that importers wait for a module with top-level await to finish evaluating. Then explain why API requests are usually better initiated by Angular services or route resolvers rather than as top-level module side effects.`,learn:`Module evaluation order and top-level await`},{title:`Show why one thread is enough`,task:`Use forkJoin() or Promise.all() to request several Pokémon details concurrently and log the order in which requests start and responses arrive. Then run a deliberately blocking loop and observe how it delays rendering and promise callbacks. Explain that JavaScript runs application code on the main thread, while browser I/O can progress asynchronously.`,learn:`Why JavaScript is single-threaded yet concurrent`}],stretch:[`Handle a dynamic import that fails (offline) with a try/catch and a retry affordance.`,`Use an import map so the CDN base URL is not hardcoded in every file.`,`Show the same code as a CommonJS require and explain the interop difference.`],starter:`// app.routes.ts (standalone Angular routing)
+// Do not return the Map itself.`,covers:[`js-3`,`js-1`,`js-2`,`js-15`,`js-27`,`js-37`,`js-29`,`js-46`]},{id:`js-modules-lazy`,category:`javascript`,title:`Organise an Angular Pokédex into modules and lazy-loaded routes`,summary:`Separate responsibilities with Angular services and load the Pokémon detail feature on demand.`,durationMinutes:60,prompt:`Refactor the Pokédex so its code is organised by responsibility and the Pokémon detail feature is loaded only when the user navigates to it. Use Angular services and feature files for normal application structure, and use Angular Router lazy loading rather than manually importing and rendering DOM modules.`,endpoints:[{path:`/pokemon?limit=20`,note:`Loaded eagerly, needed for the grid`},{path:`/pokemon/{name}`,note:`Loaded lazily, needed by the detail view only`}],steps:[{title:`Split by responsibility, not by size`,task:`Separate API access, display formatting and UI rendering by responsibility. Keep HTTP calls in an injectable API service, put reusable pure formatting functions in a utility file, and keep rendering in Angular components and templates. Import only what each file needs. Confirm that the formatting utility accepts plain data and does not depend on HttpClient or a component.`,learn:`ES modules and named vs default exports`},{title:`Load the detail view lazily`,task:`Move the Pokémon detail page into a separate standalone component or feature route. Configure the Angular Router with loadComponent() or loadChildren() so the detail feature is loaded only when the user navigates to that route. Open the browser Network panel and inspect the JavaScript chunks before and after navigating to a detail page. Explain the difference between lazy loading a route and manually calling import() inside a click handler.`,learn:`Dynamic import() and code splitting at module level`},{title:`Let the module graph tell you the truth`,task:`Create a small experiment using top-level await in a native ES module and compare it with calling an async function later. Observe that importers wait for a module with top-level await to finish evaluating. Then explain why API requests are usually better initiated by Angular services or route resolvers rather than as top-level module side effects.`,learn:`Module evaluation order and top-level await`},{title:`Show why one thread is enough`,task:`Use forkJoin() or Promise.all() to request several Pokémon details concurrently and log the order in which requests start and responses arrive. Then run a deliberately blocking loop and observe how it delays rendering and promise callbacks. Explain that JavaScript runs application code on the main thread, while browser I/O can progress asynchronously.`,learn:`Why JavaScript is single-threaded yet concurrent`}],stretch:[`Handle a dynamic import that fails (offline) with a try/catch and a retry affordance.`,`Use an import map so the CDN base URL is not hardcoded in every file.`,`Show the same code as a CommonJS require and explain the interop difference.`],starter:`// app.routes.ts (standalone Angular routing)
 export const routes: Routes = [
   {
     path: 'pokemon/:name',
@@ -288,7 +288,31 @@ function myBind(fn, context, ...presetArgs) {
 // 1. Implement myBind tests.
 // 2. Test invalid inputs.
 // 3. Test callbacks that throw errors.
-// 4. Compare results with native methods.`,covers:[`js-26`,`js-9`,`js-14`,`js-28`,`js-30`,`js-41`]}];var g=[{id:`css-theme-tokens-angular`,category:`angular`,title:`Build a Light and Dark Theme System in Angular`,summary:`Learn CSS custom properties, Angular signals, component styling, specificity and cascade layers by building a complete theme system.`,durationMinutes:60,prompt:`Build a light and dark theme system for the Angular Pokédex application. The user should be able to switch themes using a button. All colours, shadows, borders and border radii must be controlled through CSS custom properties. Angular signals should manage the selected theme, and CSS should handle the actual appearance changes. The theme must apply consistently across all components without duplicating styles or using !important.`,endpoints:[{path:`/type/{type}`,note:`Use the selected type as a theme key; colours are local CSS tokens.`}],steps:[{title:`Create a central place for theme variables`,task:`Open src/styles.scss, which contains the global styles for your Angular application. Inside :root, define CSS custom properties for the following: --surface, --text-color, --accent-color, --border-color, --card-radius and --card-shadow. Give each variable a light-theme value. Next, open the SCSS file of an existing component, such as your Pokémon card, and replace its hardcoded background and text colours with var(--surface) and var(--text-color). Do the same for its border, radius and shadow. Finally, change the value of --surface in styles.scss and verify that the card updates without modifying its component stylesheet.`,learn:`What are CSS custom properties? What does var() do? Why should shared design tokens be declared globally rather than separately in every component?`},{title:`Add a dark theme using CSS attributes`,task:`In src/styles.scss, create a [data-theme="dark"] selector. Inside it, redefine the same custom properties you created in :root, but give them dark-theme values. Do not create new component selectors or duplicate your existing card styles. For example, change --surface from white to a dark colour and --text-color from dark to white. Manually add data-theme="dark" to your applications root container in app.component.html and verify that the existing components automatically adopt the dark theme. Remove the attribute and verify that the light theme returns.`,learn:`How do CSS custom properties inherit? How does an attribute selector work? Why can the same component stylesheet support multiple themes without duplicating CSS rules?`},{title:`Connect the theme to Angular signals`,task:`Open app.component.ts and create a signal named theme with an initial value of light. Create a toggleTheme() method that switches the signal between light and dark. In app.component.html, bind the root container attribute using [attr.data-theme]="theme()". Add a button with (click)="toggleTheme()". Click the button and verify that the data-theme attribute changes in the browser Elements panel and that the entire application switches themes. Make sure the button remains visible and usable in both themes.`,learn:`How do Angular signals work? What is the difference between [attr.data-theme] and [data-theme]? How does Angular event binding work?`},{title:`Make theme variables available to every component`,task:`Open the SCSS files of at least two different components, such as the Pokémon card and Pokémon details components. Use the global variables you created earlier for their backgrounds, text, borders and shadows. Do not redeclare these variables inside either component. Inspect the rendered elements in browser DevTools and understand how Angulars default ViewEncapsulation.Emulated scopes component styles while still allowing inherited CSS custom properties to reach child elements. As a test, change a global token and verify that both components update.`,learn:`What is ViewEncapsulation.Emulated? How does Angular scope component styles? Why can global CSS custom properties be consumed inside component stylesheets?`},{title:`Understand CSS specificity and fix conflicting styles`,task:`In your global styles.scss, create a .type-chip rule that sets the chip background to red. Then create another rule using #pokemon-details .type-chip that sets the background to blue. Add a chip inside an element with the ID pokemon-details and observe which colour wins. Open browser DevTools, inspect the chip and identify the winning declaration in the Styles panel. Now replace #pokemon-details with a class selector and experiment with the order of the rules. Your goal is to understand why the ID selector wins and why avoiding unnecessary IDs makes styles easier to override. Do not solve the conflict using !important.`,learn:`How is CSS specificity calculated? What happens when two selectors have different specificity? What happens when they have equal specificity? Why are classes generally better than IDs for styling?`},{title:`Organise styles using CSS cascade layers`,task:`In src/styles.scss, declare the following layers in this exact order: @layer base, components, utilities. Move your basic application styles into base, reusable component styles into components, and helper classes into utilities. Now create the same .type-chip selector in both base and utilities, but give each a different background colour. Verify that the utilities declaration wins. Next, increase the specificity of the selector in base and verify that the normal declaration in utilities still wins. This demonstrates that normal declarations in later layers take precedence over earlier layers, even when the earlier selector has higher specificity.`,learn:`What are CSS cascade layers? How do layers affect specificity? How does the order of layers differ from the order of selectors?`}],stretch:[`Use prefers-color-scheme to detect whether the users operating system prefers light or dark mode. Apply that preference when the application first loads.`,`Persist the selected theme in localStorage so refreshing the browser does not reset the users choice.`,`Create a ThemeService using Angular signals. Move the theme signal and toggleTheme() method into the service, then inject it into AppComponent.`,`Add a --type-color CSS custom property and dynamically assign Pokémon type colours using Angular [style.--type-color] binding.`,`Use color-mix() to generate hover and border colours from existing theme tokens instead of defining additional hex values.`,`Use a CSS container query to change the card radius when a Pokémon card is displayed inside a narrow container.`],starter:`/* src/styles.scss */
+// 4. Compare results with native methods.`,covers:[`js-26`,`js-9`,`js-14`,`js-28`,`js-30`,`js-41`,`js-45`,`js-47`,`js-48`]},{id:`js-counter-debounce-throttle`,category:`javascript`,title:`Plain-JS counter button, then debounce and throttle it`,summary:`Build a tiny counter with no framework, then tame rapid clicks with hand-written debounce and throttle.`,durationMinutes:30,prompt:`In a scratch index.html + script.js (or a small Angular component that only uses native DOM APIs), build a counter with increment, decrement and reset buttons, a minimum of 0 and a maximum of 10. Then write plain-JavaScript debounce() and throttle() helpers yourself (no RxJS, no lodash) and use each on a separate control to feel the difference.`,endpoints:[{path:`/pokemon?limit=1`,note:`Optional: show the fetched Pokémon name next to the count`}],steps:[{title:`One source of truth`,task:`Keep count in a single variable and write one render() function that sets the output text and disables the minus button at 0 and the plus button at 10. Every handler goes through setCount(next), which clamps to [min, max]. Do not update the label directly inside a click handler. Check the full answer in js-44 if you get stuck.`,learn:`Building a counter with plain JavaScript`},{title:`Hide the state in a closure`,task:`Wrap the counter in createCounter({ min, max }) so count is private and only { value, destroy } is returned. Register listeners with addEventListener and remove those exact references in destroy(). Confirm that nothing outside the factory can assign to count.`,learn:`Closures for private state and cleanup`},{title:`Debounce a rapid action`,task:`Write debounce(fn, wait) with a timer held in a closure and cancel()/flush() methods. Attach it to a "Sync to server" button or to a text input that filters Pokémon names from the optional endpoint. Click or type quickly: expect exactly one call, wait ms after the last event. Verify the timer is cleared on teardown.`,learn:`Debouncing in plain JavaScript`},{title:`Throttle a continuous action`,task:`Write throttle(fn, wait) that runs at most once per wait ms and optionally schedules a trailing call. Attach it to repeated + clicks or a mousemove readout of the pointer position. Compare the log with the debounced control during the same burst of events: throttle emits during the burst, debounce only after it stops.`,learn:`Throttling in plain JavaScript, and how it differs from debounce`},{title:`Validate the optional API payload`,task:`If you fetch Pokémon data to display beside the count, guard the response with Array.isArray(data.results) before looping, and log typeof data.results to see why typeof alone cannot distinguish an array from an object. Handle null and a failed request without breaking the counter.`,learn:`Array.isArray vs typeof`}],stretch:[`Add a leading option to debounce so the first click responds immediately.`,`Persist the count to localStorage and restore it on reload.`,`Replace both helpers with RxJS debounceTime and throttleTime and compare the code.`],starter:`// index.html: <button id="dec">-</button> <output id="value">0</output>
+//             <button id="inc">+</button> <button id="reset">Reset</button>
+
+function createCounter({ min = 0, max = 10 } = {}) {
+  let count = 0;
+  const output = document.querySelector('#value');
+  const inc = document.querySelector('#inc');
+  const dec = document.querySelector('#dec');
+
+  function render() {
+    output.textContent = String(count);
+    dec.disabled = count <= min;
+    inc.disabled = count >= max;
+  }
+
+  function setCount(next) {
+    // TODO: clamp to [min, max], then render()
+  }
+
+  // TODO: addEventListener for inc / dec / reset, and return destroy()
+
+  render();
+}
+
+// TODO: write debounce(fn, wait) and throttle(fn, wait) with cancel()`,covers:[`js-44`,`js-42`,`js-43`,`js-3`,`js-48`]}];var g=[{id:`css-theme-tokens-angular`,category:`angular`,title:`Build a Light and Dark Theme System in Angular`,summary:`Learn CSS custom properties, Angular signals, component styling, specificity and cascade layers by building a complete theme system.`,durationMinutes:60,prompt:`Build a light and dark theme system for the Angular Pokédex application. The user should be able to switch themes using a button. All colours, shadows, borders and border radii must be controlled through CSS custom properties. Angular signals should manage the selected theme, and CSS should handle the actual appearance changes. The theme must apply consistently across all components without duplicating styles or using !important.`,endpoints:[{path:`/type/{type}`,note:`Use the selected type as a theme key; colours are local CSS tokens.`}],steps:[{title:`Create a central place for theme variables`,task:`Open src/styles.scss, which contains the global styles for your Angular application. Inside :root, define CSS custom properties for the following: --surface, --text-color, --accent-color, --border-color, --card-radius and --card-shadow. Give each variable a light-theme value. Next, open the SCSS file of an existing component, such as your Pokémon card, and replace its hardcoded background and text colours with var(--surface) and var(--text-color). Do the same for its border, radius and shadow. Finally, change the value of --surface in styles.scss and verify that the card updates without modifying its component stylesheet.`,learn:`What are CSS custom properties? What does var() do? Why should shared design tokens be declared globally rather than separately in every component?`},{title:`Add a dark theme using CSS attributes`,task:`In src/styles.scss, create a [data-theme="dark"] selector. Inside it, redefine the same custom properties you created in :root, but give them dark-theme values. Do not create new component selectors or duplicate your existing card styles. For example, change --surface from white to a dark colour and --text-color from dark to white. Manually add data-theme="dark" to your applications root container in app.component.html and verify that the existing components automatically adopt the dark theme. Remove the attribute and verify that the light theme returns.`,learn:`How do CSS custom properties inherit? How does an attribute selector work? Why can the same component stylesheet support multiple themes without duplicating CSS rules?`},{title:`Connect the theme to Angular signals`,task:`Open app.component.ts and create a signal named theme with an initial value of light. Create a toggleTheme() method that switches the signal between light and dark. In app.component.html, bind the root container attribute using [attr.data-theme]="theme()". Add a button with (click)="toggleTheme()". Click the button and verify that the data-theme attribute changes in the browser Elements panel and that the entire application switches themes. Make sure the button remains visible and usable in both themes.`,learn:`How do Angular signals work? What is the difference between [attr.data-theme] and [data-theme]? How does Angular event binding work?`},{title:`Make theme variables available to every component`,task:`Open the SCSS files of at least two different components, such as the Pokémon card and Pokémon details components. Use the global variables you created earlier for their backgrounds, text, borders and shadows. Do not redeclare these variables inside either component. Inspect the rendered elements in browser DevTools and understand how Angulars default ViewEncapsulation.Emulated scopes component styles while still allowing inherited CSS custom properties to reach child elements. As a test, change a global token and verify that both components update.`,learn:`What is ViewEncapsulation.Emulated? How does Angular scope component styles? Why can global CSS custom properties be consumed inside component stylesheets?`},{title:`Understand CSS specificity and fix conflicting styles`,task:`In your global styles.scss, create a .type-chip rule that sets the chip background to red. Then create another rule using #pokemon-details .type-chip that sets the background to blue. Add a chip inside an element with the ID pokemon-details and observe which colour wins. Open browser DevTools, inspect the chip and identify the winning declaration in the Styles panel. Now replace #pokemon-details with a class selector and experiment with the order of the rules. Your goal is to understand why the ID selector wins and why avoiding unnecessary IDs makes styles easier to override. Do not solve the conflict using !important.`,learn:`How is CSS specificity calculated? What happens when two selectors have different specificity? What happens when they have equal specificity? Why are classes generally better than IDs for styling?`},{title:`Organise styles using CSS cascade layers`,task:`In src/styles.scss, declare the following layers in this exact order: @layer base, components, utilities. Move your basic application styles into base, reusable component styles into components, and helper classes into utilities. Now create the same .type-chip selector in both base and utilities, but give each a different background colour. Verify that the utilities declaration wins. Next, increase the specificity of the selector in base and verify that the normal declaration in utilities still wins. This demonstrates that normal declarations in later layers take precedence over earlier layers, even when the earlier selector has higher specificity.`,learn:`What are CSS cascade layers? How do layers affect specificity? How does the order of layers differ from the order of selectors?`}],stretch:[`Use prefers-color-scheme to detect whether the users operating system prefers light or dark mode. Apply that preference when the application first loads.`,`Persist the selected theme in localStorage so refreshing the browser does not reset the users choice.`,`Create a ThemeService using Angular signals. Move the theme signal and toggleTheme() method into the service, then inject it into AppComponent.`,`Add a --type-color CSS custom property and dynamically assign Pokémon type colours using Angular [style.--type-color] binding.`,`Use color-mix() to generate hover and border colours from existing theme tokens instead of defining additional hex values.`,`Use a CSS container query to change the card radius when a Pokémon card is displayed inside a narrow container.`],starter:`/* src/styles.scss */
 
 :root {
   color-scheme: light;
@@ -533,25 +557,40 @@ export class Paginator {
 //
 // The paginator owns its page state.
 // The parent owns the API request state.
-// The paginator never calls the API.`,covers:[`angular-5`,`angular-16`,`angular-17`,`angular-1`,`signals-1`,`signals-8`,`angular-36`,`angular-40`,`angular-54`]},{id:`angular-star-rating`,category:`angular`,title:`Star rating that works with a FormControl`,summary:`Build a 5-star rating and connect it with ControlValueAccessor.`,durationMinutes:30,prompt:`Create StarRatingComponent with 5 star buttons. In a parent component, create
-rating = new FormControl(0), bind it with <app-star-rating [formControl]="rating" />
-and show {{ rating.value }} below it.`,endpoints:[{path:`/pokemon/{name}`,note:`Optional data source if you want to rate a real Pokémon`}],steps:[{title:`Show and click the stars`,task:`Keep the selected number in a value signal. Clicking the 3rd star fills stars 1 to 3.`,learn:`Signals and event binding`},{title:`Hover preview`,task:`Add a hovered signal and display = computed(() => hovered() ?? value()). Hovering previews the stars, and moving away restores the selected rating.`,learn:`computed() for derived state`},{title:`Connect the FormControl`,task:`Implement writeValue, registerOnChange and registerOnTouched, and provide NG_VALUE_ACCESSOR. Expected: clicking updates rating.value, hovering does not, and rating.setValue(4) fills 4 stars.`,learn:`ControlValueAccessor`},{title:`Disable it`,task:`Add a button that calls rating.disable(). Implement setDisabledState so the stars cannot be clicked.`,learn:`How a form disables a custom control`}],stretch:[`Make the number of stars configurable with input(5).`],starter:`@Component({
-  selector: 'app-star-rating',
+// The paginator never calls the API.`,covers:[`angular-5`,`angular-16`,`angular-17`,`angular-1`,`signals-1`,`signals-8`,`angular-36`,`angular-40`,`angular-54`]},{id:`angular-custom-input`,category:`angular`,title:`Custom input that works inside a parent form`,summary:`Connect a child input component to a parent form with ControlValueAccessor.`,durationMinutes:30,prompt:`Create NameInputComponent containing a single text input. In a parent component,
+create form = new FormGroup({ name: new FormControl('') }), use
+<app-name-input formControlName="name" /> inside <form [formGroup]="form">,
+and show {{ form.value.name }} below it.`,endpoints:[{path:`/pokemon/{name}`,note:`Optional data source if you want to bind a real Pokémon name`}],steps:[{title:`Build the child and register it`,task:`Add a plain value property and bind it to the input with [value]. Implement ControlValueAccessor (the methods can be empty for now) and provide NG_VALUE_ACCESSOR with forwardRef. Import ReactiveFormsModule in the parent. Expected: the form renders with no "No value accessor" error.`,learn:`NG_VALUE_ACCESSOR tells Angular that this component can act as a form control`},{title:`Parent to child: writeValue`,task:`In writeValue, assign the incoming value to this.value, using an empty string for null. Add a parent button that calls form.controls.name.setValue("Asha"). Expected: the child input shows Asha.`,learn:`Angular calls writeValue for the initial value and for setValue, patchValue and reset`},{title:`Child to parent: registerOnChange`,task:`Angular passes you a function in registerOnChange. Save it as this.onChange. On every input event, update this.value and call this.onChange(newValue). Expected: form.value.name updates as you type.`,learn:`Calling the saved function is how the child value reaches the parent form`},{title:`Touched state: registerOnTouched`,task:`Save the function as this.onTouched and call it when the input loses focus. Show form.controls.name.touched in the parent. Expected: false at first, true after you focus and leave the input.`,learn:`Forms use touched to decide when to show validation errors`},{title:`Disabled state: setDisabledState`,task:`Add a parent button that toggles form.controls.name.disable() and enable(). Store isDisabled in the child and bind it with [disabled].`,learn:`The parent form controls whether the child can be edited`}],stretch:[`Add Validators.required in the parent and show an error once the control is touched.`],starter:`@Component({
+  selector: 'app-name-input',
   template: \`
-    @for (star of stars; track star) {
-      <button type="button">{{ star <= display() ? '\u2605' : '\u2606' }}</button>
-    }
+    <input
+      #box
+      type="text"
+      [value]="value"
+      [disabled]="disabled"
+      (input)="handleInput(box.value)"
+      (blur)="handleBlur()"
+    />
   \`,
   // TODO: provide NG_VALUE_ACCESSOR
 })
-export class StarRatingComponent implements ControlValueAccessor {
-  readonly stars = [1, 2, 3, 4, 5];
-  readonly value = signal(0);
-  readonly hovered = signal<number | null>(null);
-  readonly display = computed(() => this.hovered() ?? this.value());
+export class NameInputComponent implements ControlValueAccessor {
+  value = '';
+  disabled = false;
 
-  writeValue(value: number | null): void {}
-  registerOnChange(fn: (value: number) => void): void {}
+  private onChange: (value: string) => void = () => {};
+  private onTouched: () => void = () => {};
+
+  handleInput(value: string): void {
+    // TODO: store the value and tell the form
+  }
+
+  handleBlur(): void {
+    // TODO: mark as touched
+  }
+
+  writeValue(value: string | null): void {}
+  registerOnChange(fn: (value: string) => void): void {}
   registerOnTouched(fn: () => void): void {}
   setDisabledState(isDisabled: boolean): void {}
 }`,covers:[`angular-5`,`angular-2`,`angular-12`,`angular-22`]},{id:`angular-todo-app`,category:`angular`,title:`Pokémon to-do list with filters and persistence`,summary:`Full CRUD on a signal array, derived filters, and a child component with clean IO.`,durationMinutes:120,prompt:`Add, toggle, delete and edit a "catch list", filter it by All/Active/Completed, show a count of remaining items, and persist to localStorage. Everything in one feature folder.`,endpoints:[{path:`/pokemon?limit=151`,note:`The picker you add items from`},{path:`/pokemon/{name}`,note:`Details for the item being added`}],steps:[{title:`State and immutable updates`,task:`Keep todos in a single signal<Todo[]>() and update it with update() instead of mutating the array. Add, toggle, delete and edit all go through it. Confirm the array reference changes on every update - that is what makes OnPush and computed see the change.`,learn:`What is a component in Angular, and data binding`},{title:`Derived state, never stored state`,task:`Use computed for the filtered list (All/Active/Completed) and for the remaining count. Do not keep filteredTodos as a signal you update in three places: the filter signal is the only input, and the two computeds are derived from it.`,learn:`Change detection and computed state`},{title:`Persistence as a side effect`,task:`Read the stored list before the first save effect can run, validate the parsed data, and then persist changes with effect(). Guard browser-only APIs with isPlatformBrowser (or inject DOCUMENT and check the platform) so the feature also works during server-side rendering. Test a missing key and malformed JSON.`,learn:`Signals, computed and effect`},{title:`Child component with honest IO`,task:`Build a TodoItem child with input.required<Todo>() and output() for toggle / delete. Keep it presentational: it receives a Todo through input.required<Todo>() and emits typed outputs for toggle/delete. The parent or store owns the state update; do not rely on DOM event bubbling to communicate between Angular components.`,learn:`Component boundaries and unidirectional data flow`},{title:`Focus management`,task:`Inline edit with viewChild() to focus the input when editing starts and to return focus to the row when it saves. Handle the case where the item is deleted while the input is focused.`,learn:`Template references, view queries and lifecycle`}],stretch:[`Clear completed with a single update and a confirmation.`,`Drag to reorder: hold the index in the update callback, do not track it in state.`,`Undo the last delete by keeping the removed todo and its index for 5 seconds.`,`Route to /todos so the list survives a refresh through the URL.`],starter:`interface Todo {
@@ -774,71 +813,221 @@ export class BrowsePage {
     return (event.target as HTMLInputElement).value;
   }
   // fetch the list once with HttpClient, map it into rows, then clear loading
-}`,covers:[`angular-1`,`angular-5`,`angular-48`,`angular-46`,`css-11`,`html-4`,`performance-16`,`angular-42`,`angular-43`,`angular-47`]}];var f=[{id:`perf-large-dex-table`,category:`performance`,title:`A 500+ row Pokédex table that stays smooth`,summary:`Change detection, track keys and paging, applied to one real table.`,durationMinutes:90,prompt:`Render a sortable, filterable table of every Pokémon the PokéAPI knows about. Measure it before and after, and be able to name the cost of every change you made.`,endpoints:[{path:`/pokemon?limit=1000&offset=0`,note:`The full list to render`},{path:`/pokemon/{id}`,note:`Per-row detail, if you join it in`}],steps:[{title:`Measure before you touch anything`,task:`Record the time from request start to painted rows with performance.mark/measure around the fetch and the render, and count DOM nodes. Write the number down. Any optimisation you cannot measure is a guess.`,learn:`How do you profile an Angular app and find out what is actually slow`},{title:`Find out how often change detection runs`,task:`Enable the Angular DevTools profiler and watch a single keystroke in the filter box. Count the ticks and how many of them re-render the whole table. Explain why the default strategy checks every component in the tree on every event.`,learn:`How does change detection affect Angular performance`},{title:`OnPush plus a stable track key`,task:`Switch the table to OnPush and make the row data immutable (a new array reference on every change), then give the @for a track expression of the pokemon id rather than $index. Show that re-sorting no longer recreates every row. Note the trap: tracking by $index with mutable data means rows are reused with the wrong identity.`,learn:`The ways to reduce the cost of change detection`},{title:`Keep the template cheap`,task:`Remove the arrow functions from the template ({{ totalWeight() }}) that Angular cannot memoise, replace a method call in the template with a computed, and confirm the pure pipe cache is doing its job by logging inside the pipe. Then do the opposite with impure: true and watch the counter explode.`,learn:`Pure vs impure work in a template`},{title:`Render less instead of rendering faster`,task:`Paginate or window the rows, and defer the off-screen chart or detail panel. Measure again and report the new numbers next to the old ones. Explain why pagination usually beats micro-optimising the row template.`,learn:`Usual causes of a slow app, and how to prioritise which to fix`},{title:`Prove the fix in the numbers`,task:`Re-measure with the same tooling and the same data. Write the summary a stakeholder would read: before, after, what you changed, what you decided not to change.`,learn:`Prioritising performance work`}],stretch:[`Add a virtual scroll viewport so only the visible rows exist in the DOM.`,`Use @defer (on viewport) for a row detail panel and on interaction for the export button.`,`Throttle the sort handler so dragging a column does not thrash the store.`,`Compare zoneless change detection against zone.js for the same interaction.`],starter:`<table mat-table [dataSource]="rows()" class="mat-elevation-z1">
-  <ng-container matColumnDef="id">
-    <th mat-header-cell *matHeaderCellDef>#idHeader (click)="sort('id')">#</th>
-    <td mat-cell *matCellDef="let row">{{ row.id }}</td>
-  </ng-container>
+}`,covers:[`angular-1`,`angular-5`,`angular-48`,`angular-46`,`css-11`,`html-4`,`performance-16`,`angular-42`,`angular-43`,`angular-47`]},{id:`angular-collapsible-json-viewer`,category:`angular`,title:`Collapsible JSON viewer with a recursive component`,summary:`Render arbitrary nested PokéAPI JSON as an expandable tree using a component that renders itself.`,durationMinutes:45,prompt:`Fetch one Pokémon from /pokemon/{name} and render the entire response as a collapsible JSON tree. Build one JsonNodeComponent that renders a single key/value pair and recurses for nested objects and arrays - no third-party JSON viewer library, and no flat pre-formatted <pre> dump. The complete solution is in angular-78.`,endpoints:[{path:`/pokemon/{name}`,note:`Deeply nested JSON to render as a tree`}],steps:[{title:`Separate leaves from branches`,task:`Give JsonNodeComponent key = input.required<string>() and value = input.required<unknown>(). Write a type guard isBranch(value): value is object | unknown[] that returns false for null (remember typeof null === 'object'), and render primitives and null as a leaf with a formatted label.`,learn:`Components, inputs and recursive base cases`},{title:`Recurse with the component’s own selector`,task:`In the branch template, use @for over Object.entries(value()) for objects and value.entries() for arrays, and render <app-json-node [key]="entry.key" [value]="entry.value" /> for each child. A standalone component already has itself in scope, so no self-import or forwardRef is needed. Verify recursion terminates on a real Pokémon response.`,learn:`Recursion in an Angular component`},{title:`Collapse state per node`,task:`Add expanded = signal(false) on the node and a <button type="button" [attr.aria-expanded]="expanded()"> that calls expanded.update(v => !v). Show the item count next to each collapsed branch (e.g. "stats [6]") and render children only when expanded() is true.`,learn:`Signals for local component state`},{title:`Keep it stable and safe`,task:`Use ChangeDetectionStrategy.OnPush, track entry.key (not $index) in @for so collapsing one branch does not reset sibling nodes, and pass depth down with a maxDepth guard. Explain how a WeakSet of seen ancestors would protect against cyclic input.`,learn:`OnPush, stable track keys and recursion guards`},{title:`Connect it to the API`,task:`In the parent, fetch /pokemon/{name} with HttpClient, show loading and error states, and pass the resolved object into <app-json-node key="pokemon" [value]="data()" />. Expand a nested branch such as stats and confirm only that branch's signal changed.`,learn:`Wiring a recursive component to async data`}],stretch:[`Start with the first two levels expanded using an initialExpanded input.`,`Add a "Copy path" action that builds a dotted key path from root to the node.`,`Add a filter box that highlights matching keys while keeping their ancestor branches open.`],starter:`@Component({
+  selector: 'app-json-node',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: \`
+    @if (isBranch(value())) {
+      <button type="button" [attr.aria-expanded]="expanded()" (click)="expanded.update(v => !v)">
+        {{ expanded() ? '\u25BE' : '\u25B8' }} {{ key() }}
+      </button>
+      @if (expanded()) {
+        @for (entry of entries(); track entry.key) {
+          <!-- TODO: render <app-json-node> recursively with depth() + 1 -->
+        }
+      }
+    } @else {
+      <span>{{ key() }}: {{ value() }}</span>
+    }
+  \`,
+})
+export class JsonNodeComponent {
+  readonly key = input.required<string>();
+  readonly value = input.required<unknown>();
+  readonly depth = input(0);
+  readonly expanded = signal(false);
 
-  <tr mat-header-row *matHeaderRowDef="columns"></tr>
-  <tr mat-row *matRowDef="let row; columns: columns; trackBy: trackById"></tr>
-</table>
+  readonly isBranch = (value: unknown): value is Record<string, unknown> | unknown[] =>
+    value !== null && typeof value === 'object';
 
-// cheaper: precompute outside the template, and keep the row identity stable
-readonly sorted = computed(() => {
-  const direction = this.sortDirection();
-  return [...this.rows()].sort((a, b) =>
-    direction === 'asc' ? a.id - b.id : b.id - a.id,
+  readonly entries = computed(() => {
+    const value = this.value();
+    if (Array.isArray(value)) return value.map((item, i) => ({ key: String(i), value: item }));
+    if (this.isBranch(value)) return Object.entries(value).map(([key, item]) => ({ key, value: item }));
+    return [];
+  });
+}`,covers:[`angular-78`,`js-28`,`angular-1`,`angular-2`]}];var f=[{id:`perf-large-dex-table`,category:`performance`,title:`Why does typing a note lag my Pokédex?`,summary:`Investigate a laggy 1000-row table, then fix it with OnPush, pure pipes, tracking and pagination.`,durationMinutes:90,prompt:`Your page has a filterable Pokédex table and a note box. Typing a note is painfully slow, even though the note has nothing to do with the table. Both the parent and table components already exist. Find out why and fix it.`,endpoints:[{path:`/pokemon?limit=1000`,note:`Optional real source for the rows instead of generated names`}],steps:[{title:`Feel the problem`,task:`Create the two components from the starter and run the app. Type in the note box. Notice how an unrelated input makes the entire table slow.`,learn:`What triggers change detection, and what gets checked`},{title:`Measure it`,task:`Record one keystroke in the note box with the Angular DevTools profiler and write down the time. This is your before number.`,learn:`How do you profile an Angular app and find out what is actually slow`},{title:`Try OnPush on the parent`,task:`Change PokedexPage from Eager to OnPush and type again. It still lags. Explain why: the note input event happens inside the parent, so Angular checks the parent and its Eager child.`,learn:`What OnPush can and cannot skip`},{title:`Fix the table component`,task:`Change PokemonTableComponent from Eager to OnPush. Type in the note box and profile again. Explain why Angular now skips the table when its rows input has not changed.`,learn:`How does change detection affect Angular performance`},{title:`Find what OnPush does not fix`,task:`Type in the filter box. The table is now checked because its rows input changes. Observe how filtering and clearing the filter still take time.`,learn:`The limits of OnPush`},{title:`Make the row work cheaper`,task:`Move slow() into a pure pipe and filter again. Compare the execution cost with pure: false. Understand when Angular re-executes pure and impure pipes.`,learn:`Pure vs impure work in a template`},{title:`Compare track keys`,task:`Change track name to track $index and profile the same filter both ways. Explain how Angular reuses DOM elements and how pipe results are recalculated.`,learn:`The ways to reduce the cost of change detection`},{title:`Render less`,task:`Show 50 rows per page. Measure first load and filtering again, then decide which fix gave the biggest gain.`,learn:`Usual causes of a slow app, and how to prioritise which to fix`},{title:`Fix the table component`,task:`Change PokemonTableComponent from Eager to OnPush. Type in the note box and profile again. Compare the results with the Eager version. With Eager, typing in the parent triggers change detection in the table too, so slow() executes again for all 1000 rows even though the Pokémon names have not changed. With OnPush, Angular still checks the parent because the input event occurred there, but skips the table because its rows input reference has not changed. As a result, the table template is not evaluated and slow() is not executed for those 1000 rows. Explain why the table is skipped and how OnPush reduces unnecessary work. Also test the filter input: changing the query recalculates filtered(), produces a new array reference, and causes the OnPush table to be checked because its rows input has changed.`,learn:`How OnPush change detection skips unchanged component subtrees and reduces unnecessary template evaluations.`}],stretch:[`Replace paging with a virtual scroll viewport.`,`Load the names from the PokéAPI instead of generating them.`,`Add sorting and check which of your fixes still help.`],starter:`import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  signal,
+} from '@angular/core';
+
+@Component({
+  selector: 'app-pokemon-table',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: \`
+    <table>
+      @for (name of rows(); track name) {
+        <tr>
+          <td>{{ slow(name) }}</td>
+        </tr>
+      }
+    </table>
+  \`,
+})
+export class PokemonTableComponent {
+  rows = input.required<string[]>();
+
+  slow(name: string) {
+    const end = performance.now() + 0.2;
+
+    while (performance.now() < end) {}
+
+    return name;
+  }
+}
+
+@Component({
+  selector: 'app-pokedex-page',
+  imports: [PokemonTableComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: \`
+    <textarea
+      placeholder="Type a note"
+      (input)="onType()"
+    ></textarea>
+
+    <input
+      placeholder="Filter"
+      (input)="query.set($any($event.target).value)"
+    />
+
+    <app-pokemon-table [rows]="filtered()" />
+  \`,
+})
+export class PokedexPage {
+  readonly names = Array.from(
+    { length: 1000 },
+    (_, i) => 'Pokemon ' + (i + 1)
   );
-});
 
-// do NOT do this in a template: a new function identity every CD cycle
-// {{ totalWeight(rows()) }}`,covers:[`performance-23`,`performance-9`,`performance-21`,`performance-8`,`performance-22`,`angular-35`,`performance-32`,`performance-33`]},{id:`perf-profile-first`,category:`performance`,title:`Prove where the time goes before you optimise`,summary:`Measure a slow page, find the cause, fix it and compare the numbers.`,durationMinutes:45,prompt:`"The Pok\xE9mon list is slow." Find out why, using numbers.
-Create a ListComponent at the route /list with a text input, a "Load" button and a list of names.
-"Load" calls GET https://pokeapi.co/api/v2/pokemon?limit=200. Each item then goes through slowWork(),
-which blocks for 2ms on purpose. This is the problem you will find and fix. Use Chrome.`,endpoints:[{path:`/pokemon?limit=200`,note:`The request you will time`}],steps:[{title:`Set up`,task:`Build ListComponent from the starter code. Click "Load" and try typing in the input at once. Notice that it freezes briefly.`,learn:`Reproduce the problem before measuring it`},{title:`Measure each phase`,task:`Click "Load" and read the console. Write down the fetch, process and render times. Expected: process is about 400ms. Fetch depends on your network.`,learn:`performance.mark and performance.measure`},{title:`Confirm it in DevTools`,task:`Open DevTools > Performance, record, click "Load", type in the input, then stop. Find the measures in the Timings track and the long task in the Main track. Expand it until you see slowWork.`,learn:`How do you profile an Angular app`},{title:`Detect long tasks in code`,task:`Add the PerformanceObserver from the starter to the constructor. Click "Load". Expected: a long task of about 400ms. Any task over 50ms counts as long.`,learn:`What is a long task`},{title:`Fix it and compare`,task:`Process the items in chunks of 10 and await a setTimeout of 0 between chunks. Record again. Expected: the 400ms task is gone and typing stays smooth, but total process time is the same or slightly higher.`,learn:`Responsiveness vs total time`},{title:`Compare three kinds of load`,task:`Time until the list appears, for: (1) initial load: tick "Disable cache", reload /list, click "Load"; (2) reload: untick it and repeat; (3) route transition: add a /home page and navigate to /list without reloading. For 1 and 2, note how long the page took from the "navigation" performance entry. Run each 5 times and keep the median.`,learn:`Initial load vs reload vs route transition`}],stretch:[`Send the measures with navigator.sendBeacon, including a build id.`,`Move slowWork to a Web Worker and compare with chunking.`,`Profile change detection with Angular DevTools.`],starter:`// template:
-// <input /> <button (click)="load()">Load</button>
-// @for (name of rows(); track name) { <div>{{ name }}</div> }
+  readonly query = signal('');
 
-private readonly http = inject(HttpClient);
-private readonly injector = inject(Injector);
-readonly rows = signal<string[]>([]);
+  readonly filtered = computed(() =>
+    this.names.filter(n =>
+      n.toLowerCase().includes(this.query().toLowerCase())
+    )
+  );
 
-load() {
-  performance.clearMarks();
-  performance.clearMeasures();
-  performance.mark('fetch-start');
+  onType() {}
+}`,covers:[`performance-23`,`performance-9`,`performance-21`,`performance-8`,`performance-22`,`angular-35`,`performance-32`,`performance-33`]},{id:`perf-profile-first`,category:`performance`,title:`Prove where the time goes before you optimise`,summary:`Measure a slow page, find the cause, fix it and compare the numbers.`,durationMinutes:45,prompt:`Scenario: "The Pok\xE9mon list is slow." Find out why using numbers, not guesses.
 
-  this.http
-    .get<{ results: { name: string }[] }>('https://pokeapi.co/api/v2/pokemon?limit=200')
-    .subscribe((list) => {
-      performance.measure('fetch', 'fetch-start');
+What you get:
+- A ready-made ListComponent (see the starter) with a text input, a "Load" button and a list of names.
+- "Load" fetches 200 Pok\xE9mon, then runs every name through slowWork() inside load().
+- slowWork() stands in for expensive per-item work (parsing, formatting). It blocks the page for 2ms per item on purpose, so 200 items = about 400ms.
 
-      performance.mark('process-start');
-      const names = list.results.map((p) => this.slowWork(p.name));
-      performance.measure('process', 'process-start');
+Your job: prove that slowWork() is the problem, then fix it without removing it.
 
-      performance.mark('render-start');
-      this.rows.set(names);
-      afterNextRender(() => {
-        performance.measure('render', 'render-start');
-        console.table(
-          performance.getEntriesByType('measure').map((m) => ({ name: m.name, ms: m.duration })),
+Setup:
+- Use Chrome (the long task API and DevTools panels used here are Chromium features).
+- Add provideHttpClient() to your app config.
+- Add the route { path: 'list', component: ListComponent } and open /list.`,endpoints:[{path:`/pokemon?limit=200`,note:`The request you will time`}],steps:[{title:`Reproduce the problem`,task:`1. Paste the starter as list.component.ts and open /list.
+2. Click Load and, straight away, type "pikachu" in the input.
+Expected: the page freezes for about half a second, and your letters only appear after it finishes.
+Write down what you felt: this is what the numbers must now explain.`,learn:`Reproduce the problem before measuring it`},{title:`Measure each phase with marks`,task:`The starter already wraps three phases with performance.mark() and performance.measure(): fetch (the HTTP call), process (the slowWork() loop) and render (setting the signal until the DOM is updated).
+1. Open the Console and click Load.
+2. Read the console.table that is printed.
+Expected: process is about 400ms. Fetch depends on your network. Render is small.
+Question to answer in writing: which phase is the biggest, and is it the one you would have guessed?`,learn:`performance.mark and performance.measure`},{title:`Confirm it in the DevTools Performance panel`,task:`1. Open DevTools > Performance and press Record.
+2. Click Load, type a few letters in the input while it freezes, then wait for the list and press Stop.
+3. In the Timings track, find your fetch, process and render measures.
+4. In the Main track, find the long bar with a red corner (a long task).
+5. Click it, open the Bottom-Up tab and sort by Self Time.
+Expected: slowWork is at the top. If you cannot find it, zoom in on the long task.`,learn:`How do you profile an Angular app`},{title:`Detect long tasks in code`,task:`1. Paste the PerformanceObserver from the starter into the constructor.
+2. Reload, click Load and watch the console.
+Expected: one warning, "long task" with a duration of about 400ms.
+A long task is any task over 50ms. While it runs, the browser cannot respond to typing or clicks.`,learn:`What is a long task`},{title:`Fix it by splitting the work`,task:`Keep slowWork(), but stop running all 200 items in one go.
+1. Write processInChunks() (skeleton in the starter): handle 10 items, then await a setTimeout of 0 so the browser can handle input and paint, then do the next 10.
+2. In load(), make the subscribe callback async and replace the .map(...) over slowWork with: await this.processInChunks(...).
+3. Click Load and type at the same time again.
+Expected: typing stays smooth, and the long task warning is gone (each chunk is about 20ms, under 50ms).
+Check the console.table: total process time is about the same, or slightly higher. The page is more responsive, but not faster. Say both out loud.`,learn:`Responsiveness vs total time`},{title:`Compare initial load, reload and route transition`,task:`These three have different numbers, so measure each separately.
+1. Add ngOnInit() { this.load(); } so the list loads without a click.
+2. The starter logs "ms since page start" when the list is shown, and measures "route-to-list" from when the component is created.
+3. Initial load: DevTools > Network > tick "Disable cache", reload /list. Note "ms since page start".
+4. Reload: untick "Disable cache", reload again. Note it.
+5. Route transition: add a /home page with a link to /list, open /home, click the link. Note "route-to-list" (the app is already running).
+Run each 5 times and write down the median. Expected: reload is faster than initial load, and the route transition is the fastest.`,learn:`Initial load vs reload vs route transition`}],stretch:[`Change the chunk size from 10 to 30. Each chunk is now about 60ms, so the long task warnings return. Find the largest chunk size that stays under 50ms.`,`Move slowWork() into a Web Worker and compare it with chunking.`,`Send the measures with navigator.sendBeacon, including a build id.`,`Profile change detection with Angular DevTools.`],starter:`import { afterNextRender, Component, inject, Injector, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+
+@Component({
+  selector: 'app-list',
+  template: \`
+    <input placeholder="Type here while loading" />
+    <button (click)="load()">Load</button>
+    @for (name of rows(); track name) {
+      <div>{{ name }}</div>
+    }
+  \`,
+})
+export class ListComponent {
+  private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
+  readonly rows = signal<string[]>([]);
+
+  constructor() {
+    performance.mark('list-created');
+
+    // STEP 4: paste the PerformanceObserver here
+    // new PerformanceObserver((list) => {
+    //   list.getEntries().forEach((e) => console.warn('long task', e.duration));
+    // }).observe({ type: 'longtask' });
+  }
+
+  load() {
+    ['fetch-start', 'process-start', 'render-start'].forEach((m) => performance.clearMarks(m));
+    ['fetch', 'process', 'render'].forEach((m) => performance.clearMeasures(m));
+    performance.mark('fetch-start');
+
+    this.http
+      .get<{ results: { name: string }[] }>('https://pokeapi.co/api/v2/pokemon?limit=200')
+      .subscribe((list) => {
+        performance.measure('fetch', 'fetch-start');
+
+        performance.mark('process-start');
+        // slowWork() runs once per Pok\xE9mon, all in one go. This is the problem.
+        const names = list.results.map((p) => this.slowWork(p.name));
+        performance.measure('process', 'process-start');
+
+        performance.mark('render-start');
+        this.rows.set(names);
+        afterNextRender(
+          () => {
+            performance.measure('render', 'render-start');
+            performance.measure('route-to-list', 'list-created');
+            console.log('ms since page start:', Math.round(performance.now()));
+            console.table(
+              performance.getEntriesByType('measure').map((m) => ({
+                name: m.name,
+                ms: Math.round(m.duration),
+              })),
+            );
+          },
+          { injector: this.injector },
         );
-      }, { injector: this.injector });
-    });
-}
+      });
+  }
 
-private slowWork(name: string): string {
-  const end = performance.now() + 2;
-  while (performance.now() < end) {}
-  return name.toUpperCase();
-}
+  // Simulates expensive per-item work: blocks the page for 2ms.
+  private slowWork(name: string): string {
+    const end = performance.now() + 2;
+    while (performance.now() < end) {}
+    return name.toUpperCase();
+  }
 
-// for step 4, in the constructor:
-new PerformanceObserver((list) => {
-  list.getEntries().forEach((e) => console.warn('long task', e.duration));
-}).observe({ type: 'longtask' });`,covers:[`performance-8`,`performance-13`,`performance-7`,`performance-20`,`performance-11`]},{id:`perf-devtools-lighthouse`,category:`performance`,title:`Diagnose a slow page with Lighthouse and the Angular DevTools`,summary:`A guided run through both tools: audit, profile, fix, then re-measure to prove it.`,durationMinutes:75,prompt:`A Pokédex team-builder page feels laggy while you type and scores badly on a mobile Lighthouse run. Use Lighthouse and the Angular DevTools to find what is wrong, fix it, and show the improvement with the same two tools before and after. The live demo reproduces the scenario with seeded local data - open it, watch the counters while you type, then flip the switches.`,endpoints:[{path:`/pokemon?limit=151`,note:`The list rendered on the page`},{path:`/pokemon/{name}`,note:`Detail opened from a row`}],steps:[{title:`Take a baseline Lighthouse audit`,task:`Open Chrome DevTools, switch to the Lighthouse panel, tick Performance, choose Mobile with simulated throttling, and run it in an incognito window with an empty cache. Write down LCP, TBT (or INP), CLS and total bytes before you change a line - every later claim is measured against these numbers.`,learn:`What are Core Web Vitals and how do you measure and diagnose each one`},{title:`Read the report as a diagnosis, not a score`,task:`Expand Reduce unused JavaScript and Avoid enormous network payloads. Note the transfer size and which bundle owns each one - here a charting library loads eagerly but is only used below the fold. Rank the opportunities by estimated savings instead of working top to bottom.`,learn:`How would you set up bundle budgets, and what happens when one is exceeded`},{title:`Record the Angular DevTools profiler`,task:"Install the Angular DevTools extension and open its Profiler tab. Angular DevTools only attaches to a development build, so do this against `ng serve` or your own project, not a production site. Record, type a single character in the search box, and stop. Count the change detection cycles for that one keystroke, read the per-component time in the flame graph, then pick the hottest component in the Component explorer and inspect the expression that keeps changing.",learn:`How does change detection affect Angular performance`},{title:`Attribute the long task in the Performance panel`,task:`Record the same keystroke in the Chrome Performance panel. Find the long task over 200ms and use the Bottom-Up and Call Tree views to see whether it is scripting, style recalculation or layout, drilling until you reach the template expression. The panel works on any build, but the Angular-specific track (enableProfiling) is development-only, like Angular DevTools. A long task is what turns a slow render into an input that lags behind the keystroke.`,learn:`What is a long task, and how does blocking the main thread show up to a user`},{title:`Fix it and re-measure with both tools`,task:`Replace the template method with a computed, move the list to OnPush with a stable track key, and defer the chart with @defer (on viewport) plus a dynamic import. Re-run Lighthouse with the exact same settings and re-record the DevTools profile for the same keystroke, then write the before/after table: LCP, TBT, bytes and cycles per keystroke.`,learn:`What do you actually change to make an Angular application faster`}],stretch:[`Run Lighthouse from the CLI (npx lighthouse) and diff two JSON reports in CI.`,`Repeat the Performance recording at 4x and 6x CPU throttling and compare.`,`Profile a zoneless build and a zone.js build side by side for the same keystroke.`,`Add a bundle budget so a regression fails the build instead of the audit.`],starter:`// the page before the diagnosis: a method in the template runs
+  // STEP 5: write this. Process "size" names, then yield, then the next "size".
+  // private async processInChunks(names: string[], size = 10): Promise<string[]> {
+  //   const result: string[] = [];
+  //   for (let i = 0; i < names.length; i += size) {
+  //     // TODO: call slowWork() for names.slice(i, i + size) and push into result
+  //     // TODO: await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  //   }
+  //   return result;
+  // }
+}`,covers:[`performance-8`,`performance-13`,`performance-7`,`performance-20`,`performance-11`]},{id:`perf-devtools-lighthouse`,category:`performance`,title:`Diagnose a slow page with Lighthouse and the Angular DevTools`,summary:`A guided run through both tools: audit, profile, fix, then re-measure to prove it.`,durationMinutes:75,prompt:`A Pokédex team-builder page feels laggy while you type and scores badly on a mobile Lighthouse run. Use Lighthouse and the Angular DevTools to find what is wrong, fix it, and show the improvement with the same two tools before and after. The live demo reproduces the scenario with seeded local data - open it, watch the counters while you type, then flip the switches.`,endpoints:[{path:`/pokemon?limit=151`,note:`The list rendered on the page`},{path:`/pokemon/{name}`,note:`Detail opened from a row`}],steps:[{title:`Take a baseline Lighthouse audit`,task:`Open Chrome DevTools, switch to the Lighthouse panel, tick Performance, choose Mobile with simulated throttling, and run it in an incognito window with an empty cache. Write down LCP, TBT (or INP), CLS and total bytes before you change a line - every later claim is measured against these numbers.`,learn:`What are Core Web Vitals and how do you measure and diagnose each one`},{title:`Read the report as a diagnosis, not a score`,task:`Expand Reduce unused JavaScript and Avoid enormous network payloads. Note the transfer size and which bundle owns each one - here a charting library loads eagerly but is only used below the fold. Rank the opportunities by estimated savings instead of working top to bottom.`,learn:`How would you set up bundle budgets, and what happens when one is exceeded`},{title:`Record the Angular DevTools profiler`,task:"Install the Angular DevTools extension and open its Profiler tab. Angular DevTools only attaches to a development build, so do this against `ng serve` or your own project, not a production site. Record, type a single character in the search box, and stop. Count the change detection cycles for that one keystroke, read the per-component time in the flame graph, then pick the hottest component in the Component explorer and inspect the expression that keeps changing.",learn:`How does change detection affect Angular performance`},{title:`Attribute the long task in the Performance panel`,task:`Record the same keystroke in the Chrome Performance panel. Find the long task over 200ms and use the Bottom-Up and Call Tree views to see whether it is scripting, style recalculation or layout, drilling until you reach the template expression. The panel works on any build, but the Angular-specific track (enableProfiling) is development-only, like Angular DevTools. A long task is what turns a slow render into an input that lags behind the keystroke.`,learn:`What is a long task, and how does blocking the main thread show up to a user`},{title:`Fix it and re-measure with both tools`,task:`Replace the template method with a computed, move the list to OnPush with a stable track key, and defer the chart with @defer (on viewport) plus a dynamic import. Re-run Lighthouse with the exact same settings and re-record the DevTools profile for the same keystroke, then write the before/after table: LCP, TBT, bytes and cycles per keystroke.`,learn:`What do you actually change to make an Angular application faster`}],stretch:[`Run Lighthouse from the CLI (npx lighthouse) and diff two JSON reports in CI.`,`Repeat the Performance recording at 4x and 6x CPU throttling and compare.`,`Profile a zoneless build and a zone.js build side by side for the same keystroke.`,`Add a bundle budget so a regression fails the build instead of the audit.`],starter:`// the page before the diagnosis: a method in the template runs
 // on every change detection cycle and can never be memoised
 <p>{{ visibleCount() }} shown</p>
 <app-chart [data]="chartData()"></app-chart>   // heavy library, eager
@@ -870,29 +1059,96 @@ readonly results$ = this.term.valueChanges.pipe(
   ),
   shareReplay({ bufferSize: 1, refCount: true }),
   takeUntilDestroyed(this.destroyRef),
-);`,covers:[`rxjs-9`,`rxjs-5`,`rxjs-10`,`rxjs-7`,`rxjs-8`,`performance-25`,`rxjs-11`,`rxjs-13`,`rxjs-17`]},{id:`rxjs-subjects`,category:`rxjs`,title:`Four Subjects, one script`,summary:`Subject vs BehaviorSubject vs ReplaySubject vs AsyncSubject, compared in the console.`,durationMinutes:30,prompt:`Learn what a subscriber receives from each Subject type, depending on WHEN it subscribes.
-Copy the starter function test() into any component or TypeScript playground. It creates three subscribers:
-- Subscriber A subscribes first, before any value is sent.
-- Subscriber B subscribes late, after 1, 2 and 3 have been sent.
-- Subscriber C subscribes after the Subject has completed.
-The function sends the numbers 1, 2, 3, 4 using next(). In each step, pass a different Subject to test(), guess what A, B and C will print, then check the console.`,endpoints:[{path:`/pokemon/{name}`,note:`Optional real Observable source; the Subject experiment needs no API calls`}],steps:[{title:`Subject`,task:`Call test(new Subject<number>()). Expected: subscriber A prints 1,2,3,4. Subscriber B prints only 4. Subscriber C prints only "done".`,learn:`A Subject keeps no past values`},{title:`BehaviorSubject`,task:`Call test(new BehaviorSubject<number>(0)), where 0 is the initial value. Expected: A prints 0,1,2,3,4. B prints 3,4. C prints only "done".`,learn:`A BehaviorSubject gives new subscribers the current value`},{title:`ReplaySubject`,task:`Call test(new ReplaySubject<number>(2)), where 2 is how many past values to keep. Expected: A prints 1,2,3,4. B prints 2,3,4. C prints 3,4, then "done".`,learn:`A ReplaySubject replays the last N values, even after completion`},{title:`AsyncSubject`,task:`Call test(new AsyncSubject<number>()). Expected: A, B and C each print only 4, then "done". Now remove the subject.complete() line and run again: nothing is printed.`,learn:`An AsyncSubject sends only the last value, and only on completion`},{title:`Pick the right one`,task:`Which Subject would you use for: (1) a save button click, (2) the logged-in user, (3) the last 5 chat messages, (4) a config that is loaded once? Write one line of reasoning for each.`,learn:`Common use case for each Subject`}],stretch:[`Make a private BehaviorSubject, expose it with asObservable(), and confirm that next() cannot be called on the exposed one.`,`Replace complete() with error() and compare what subscriber C receives for each Subject type.`],starter:`function test(subject: Subject<number>) {
-  const subscriber = (name: string) => ({
-    next: (value: number) => console.log(name, value),
-    complete: () => console.log(name, 'done'),
-  });
+);`,covers:[`rxjs-9`,`rxjs-5`,`rxjs-10`,`rxjs-7`,`rxjs-8`,`performance-25`,`rxjs-11`,`rxjs-13`,`rxjs-17`]},{id:`rxjs-subjects`,category:`rxjs`,title:`Four Subjects in a service, early vs late subscribers`,summary:`Build a service with Subject, BehaviorSubject, ReplaySubject and AsyncSubject, and compare what early and late subscribers receive.`,durationMinutes:30,prompt:`Goal: see what an early subscriber and a late subscriber receive from each type of Subject.
 
-  subject.subscribe(subscriber('A'));   // A: subscribes first
+The starter gives you a component with six buttons. You write the service and one method called listen().
 
-  subject.next(1);
-  subject.next(2);
-  subject.next(3);
+What the buttons send:
+- Notify sends "n1", then "n2", "n3"... (the component keeps a counter)
+- Login sends "Ash"
+- Log activity sends "a1", then "a2", "a3"...
+- Load config sends nothing from the component; you write what it sends inside the service
+- Subscribe late calls listen('LATE')
 
-  subject.subscribe(subscriber('B'));   // B: subscribes late
+When the component is created, it calls listen('EARLY'). listen() subscribes to the four streams in the service and logs "<label> <stream> <value>", for example "EARLY notifications n1".
 
-  subject.next(4);
-  subject.complete();
+Reload the page before every test, so old values do not carry over.`,endpoints:[{path:`/pokemon/{name}`,note:`Optional real async source to compare with the four Subjects`}],steps:[{title:`Subject: notifications`,task:`Build:
+In EventsService, add a private notifications = new Subject<string>().
+In notify(message), call notifications.next(message).
+In listen(), subscribe to notifications and log the label, "notifications" and the value.
 
-  subject.subscribe(subscriber('C'));   // C: subscribes after completion
+Test:
+1. Reload. Click Notify twice. The console shows "EARLY notifications n1" and "EARLY notifications n2".
+2. Click Subscribe late. Nothing is logged, because a Subject does not remember old values.
+3. Click Notify again. You see "EARLY notifications n3" and "LATE notifications n3".`,learn:`A Subject only sends values to current subscribers`},{title:`BehaviorSubject: current user`,task:`Build:
+Add a private user = new BehaviorSubject<string>('Guest').
+In login(name), call user.next(name).
+In listen(), subscribe to user and log it in the same way.
+
+Test:
+1. Reload. "EARLY user Guest" appears straight away, without a click.
+2. Click Login. You see "EARLY user Ash".
+3. Click Subscribe late. You see "LATE user Ash" immediately. It never saw "Guest", only the current value.`,learn:`A BehaviorSubject gives new subscribers the current value`},{title:`ReplaySubject: recent activity`,task:`Build:
+Add a private activity = new ReplaySubject<string>(3).
+In logActivity(text), call activity.next(text).
+In listen(), subscribe to activity and log it.
+
+Test:
+1. Reload. Click Log activity 5 times. EARLY logs a1 to a5.
+2. Click Subscribe late. LATE logs a3, a4 and a5 at once, the last 3 values.
+3. Change 3 to 1, reload and repeat. LATE now logs only a5.`,learn:`A ReplaySubject replays the last N values`},{title:`AsyncSubject: config`,task:`Build:
+Add a private config = new AsyncSubject<{ theme: string }>().
+In loadConfig(), call config.next({ theme: 'light' }), then config.next({ theme: 'dark' }), then config.complete().
+In listen(), subscribe to config and log it.
+
+Test:
+1. Reload. Click Subscribe late, then Load config. EARLY and LATE both log { theme: 'dark' }. "light" is never logged, because only the last value is sent, and only on complete().
+2. Reload. Click Load config, then Subscribe late. LATE still logs { theme: 'dark' }.`,learn:`An AsyncSubject sends only the last value, after complete()`},{title:`Forget complete()`,task:`Build:
+Delete the config.complete() line from loadConfig().
+
+Test:
+Repeat test 1 from step 4. Nothing is logged at all. Put complete() back.`,learn:`Why AsyncSubject needs complete()`},{title:`Hide the Subjects`,task:`Build:
+Keep the four Subjects private. Add four public fields that expose them with asObservable(), for example notifications$ = this.notifications.asObservable().
+Change listen() to subscribe to the $ fields.
+
+Test:
+1. Repeat one test from each of steps 1 to 4. The logs are the same.
+2. In listen(), try events.notifications$.next('x'). TypeScript reports an error.`,learn:`Keep next() inside the service`}],stretch:[`Click Subscribe late twice, then Notify. LATE logs twice. Store each subscription and unsubscribe the old ones first.`,`Show the user in the template with the async pipe instead of a manual subscription.`,`Replace the BehaviorSubject with a signal and compare how a late reader gets the value.`],starter:`@Injectable({ providedIn: 'root' })
+export class EventsService {
+  // TODO: four private Subjects (notifications, user, activity, config)
+
+  notify(message: string) {}
+  login(name: string) {}
+  logActivity(text: string) {}
+  loadConfig() {}
+}
+
+@Component({
+  selector: 'app-subjects',
+  template: \`
+    <button (click)="notify()">Notify</button>
+    <button (click)="login()">Login</button>
+    <button (click)="logActivity()">Log activity</button>
+    <button (click)="loadConfig()">Load config</button>
+    <button (click)="listen('LATE')">Subscribe late</button>
+  \`,
+})
+export class SubjectsComponent {
+  private readonly events = inject(EventsService);
+  private n = 0; // counter for notifications: n1, n2, n3...
+  private a = 0; // counter for activity: a1, a2, a3...
+
+  constructor() {
+    this.listen('EARLY');
+  }
+
+  // TODO: subscribe to the four streams and log: console.log(label, 'notifications', value)
+  listen(label: string) {}
+
+  notify() { this.events.notify('n' + ++this.n); }
+  login() { this.events.login('Ash'); }
+  logActivity() { this.events.logActivity('a' + ++this.a); }
+  loadConfig() { this.events.loadConfig(); }
 }`,covers:[`rxjs-3`]},{id:`rxjs-flattening-operators`,category:`rxjs`,title:`switchMap, mergeMap, concatMap and exhaustMap side by side`,summary:`The same source, four operators, four behaviours you can time.`,durationMinutes:60,prompt:`Take one stream of user intent and run it through all four flattening operators. Log the emission order with timestamps so the difference is measured, not remembered.`,endpoints:[{path:`/pokemon/{name}`,note:`Deliberately variable latency: try a rare name`},{path:`/pokemon/{name}/encounters`,note:`The slow endpoint for the ordering demos`}],steps:[{title:`map, tap and the flattening family`,task:`Contrast the three on one click stream: map returns a new value 1:1, tap runs for side effects and returns the same value, switchMap turns each value into an inner Observable and flattens it. Log the return of each with tap so you can see which one can produce zero or many values per input.`,learn:`Difference between map, tap, switchMap and exhaustMap in terms of what they return`},{title:`switchMap - newest wins`,task:`Map every keystroke to a detail request and confirm only the last one is displayed; earlier responses are unsubscribed and discarded. Use it wherever stale data must never be shown. Then flip a flag that makes responses arrive out of order and show why unsubscribing is the only protection.`,learn:`switchMap`},{title:`mergeMap - everything wins`,task:`Switch to mergeMap and show all five requests completing, results interleaving out of order. Use it for independent work (favourite five Pokémon at once). Then add concurrency and show the limit you actually want.`,learn:`mergeMap`},{title:`concatMap - order wins`,task:`Switch to concatMap and show requests queued: the second does not start until the first completes. Use it for writes that must be applied in order (rename, move in a list). Note the failure mode: a slow request blocks the queue indefinitely.`,learn:`concatMap`},{title:`exhaustMap - first wins`,task:`Put exhaustMap on a Save button stream. While the POST is in flight, further clicks are ignored entirely - no queue, no duplicate. Then swap in mergeMap and press Save four times to produce four POSTs, which is exactly the bug the exhaustMap version prevents.`,learn:`exhaustMap and preventing duplicate requests`},{title:`Summarise with a table you wrote yourself`,task:`Write the four-operator table from memory: what happens to in-flight work, what order results arrive in, and the one use case for each. Then answer what you would use for an autocomplete box and defend it.`,learn:`Choosing a flattening operator`}],stretch:[`Show a mergeMap with concurrency: 2 and explain the buffer of pending requests.`,`Combine exhaustMap for the button and switchMap for the search on the same page.`,`Add cancellation of a queued concatMap item when the user navigates away.`,`Compare all four on the same click stream with timestamps printed.`],starter:`readonly clicks$ = fromEvent(button, 'click');
 
 clicks$.pipe(switchMap((pokemon) => detail$(pokemon))).subscribe(show); // newest wins
@@ -936,39 +1192,72 @@ ngOnInit() {
   readonly type$Clean = this.type$.pipe(takeUntilDestroyed(this.destroyRef));
 
   // fix 3: let the template do it
-  // readonly pokemon$ = this.http.get<Pokemon>(...);  <div>{{ pokemon$ | async }}</div>`,covers:[`rxjs-7`,`performance-12`,`angular-17`,`rxjs-18`,`rxjs-12`,`rxjs-20`]}];var w=[{id:`signals-dex-store`,category:`signals`,title:`A signalStore for the filtered dex`,summary:`Build the same store twice, see which one reads cleaner.`,durationMinutes:60,prompt:`Re-implement the dex filter store with NgRx signalStore and contrast it with the RxJS service you wrote before.`,endpoints:[{path:`/pokemon?limit=`,note:`Queried whenever the filter changes`},{path:`/type/{type}`,note:`Filter chips`}],steps:[{title:`The shape`,task:`Define state for the filter, results, and request status (or loading/error fields). Write the initial state and show one patchState() call that updates two related fields atomically.`,learn:`signalStore state and patchState`},{title:`Derived state`,task:`Expose visible count and page numbers as computed signals. Do not claim this replaces shareReplay: computed memoizes derived synchronous values, while shareReplay shares an Observable execution. Separate the expensive sort into a computed that depends only on the inputs it needs, then verify which changes cause it to recalculate.`,learn:`withComputed`},{title:`Methods, not events`,task:`Write methods setType, setPage and resetFilters instead of Subjects. The caller does not need to know about streams, only the action. The API is synchronous in its surface and readable.`,learn:`withMethods`},{title:`Side effects with hooks`,task:`Use withHooks to set up store initialization and an effect for persistence where appropriate. For HTTP loading, use a clear RxJS-based method (for example rxMethod with switchMap) or a resource integration; do not leave an empty effect as the request implementation. Guard browser-only localStorage access if the app uses SSR.`,learn:`withHooks and effect`}],stretch:[`Compare with the RxJS BehaviorSubject store for the same operations.`,`Add an entity adapter so the list can be updated by id without re-creating the array.`,`Turn the HTTP call into a resource() so you do not need a loading flag by hand.`],starter:`import { computed, inject } from '@angular/core';
-import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
+  // readonly pokemon$ = this.http.get<Pokemon>(...);  <div>{{ pokemon$ | async }}</div>`,covers:[`rxjs-7`,`performance-12`,`angular-17`,`rxjs-18`,`rxjs-12`,`rxjs-20`]},{id:`rxjs-autocomplete`,category:`rxjs`,title:`Autocomplete that never shows stale results`,summary:`debounceTime, distinctUntilChanged, switchMap, catchError and keyboard access in one search box.`,durationMinutes:45,prompt:`Build a Pokémon autocomplete: as the user types, show up to 8 matching names from /pokemon?limit=1000 (filter by prefix on the loaded list, or hit /pokemon/{name} per query to make cancellation visible), let the user pick one with mouse or keyboard, and never show results from an older query. The full implementation is in rxjs-23.`,endpoints:[{path:`/pokemon?limit=1000`,note:`Names to search as the user types`},{path:`/pokemon/{name}`,note:`Load the selected suggestion`}],steps:[{title:`Start from a stream of input`,task:`Bind a FormControl (or fromEvent(input, 'input')) and subscribe with no operators. Type "pikachu" quickly and count the emissions and requests in the Network tab. Then add debounceTime(250) so only a pause triggers work.`,learn:`Debouncing a search input with RxJS`},{title:`Skip duplicate and tiny queries`,task:`Add map(q => q.trim()), distinctUntilChanged() and filter(q => q.length >= 2). Type "pika", delete "a" and retype "a" quickly; confirm the trimmed duplicate does not trigger a request and that clearing the input clears the suggestion list instead of calling the API.`,learn:`debounceTime and distinctUntilChanged together`},{title:`Cancel stale requests with switchMap`,task:`Move the search into switchMap(query => this.api.search(query).pipe(...)). Slow the response down (a deliberate delay(600) in the service) and type two different prefixes quickly. Expected: the first request is cancelled and only the newest query's results appear. Explain why concatMap and exhaustMap are worse for search.`,learn:`switchMap for cancellation`},{title:`Keep the stream alive through errors`,task:`Put catchError(() => of([])) INSIDE switchMap, add a loading flag with tap / finalize (or startWith), and show loading, error and empty states in the template. Search for a query that fails, then type a valid one: autocomplete must still work. Show that a catchError on the outer pipe would kill the stream permanently.`,learn:`Error handling inside switchMap`},{title:`Make it usable with a keyboard`,task:`Convert the stream with toSignal() (or use the async pipe) and clean up manual subscriptions with takeUntilDestroyed(). Add role="combobox", aria-expanded, aria-activedescendant and ArrowDown / ArrowUp / Enter / Escape handlers, and use (mousedown) on an option so clicking it fires before blur hides the list.`,learn:`Complete autocomplete implementation`}],stretch:[`Replace the manual loading flag with rxResource() and compare the error handling.`,`Add a minimum keystroke count and a "No matches" state.`,`Add a result cache with shareReplay({ bufferSize: 1, refCount: true }) for repeated queries.`],starter:`readonly query = new FormControl('', { nonNullable: true });
+
+private readonly results$ = this.query.valueChanges.pipe(
+  debounceTime(250),
+  map((q) => q.trim()),
+  distinctUntilChanged(),
+  // TODO: filter short queries, switchMap to the API, catchError inside it
+);
+
+readonly results = toSignal(this.results$, { initialValue: [] as string[] });
+
+// TODO: loading / error state and keyboard selection in the template`,covers:[`rxjs-23`,`rxjs-9`,`rxjs-11`,`rxjs-5`,`rxjs-10`]}];var w=[{id:`signals-dex-store`,category:`signals`,title:`A signalStore using every store method and feature`,summary:`Build the filtered dex store with the full NgRx signalStore toolkit, then compare it with the RxJS version.`,durationMinutes:90,prompt:`Re-implement the dex filter store with NgRx signalStore and make it exercise every feature and method the store API offers: signalStore with { providedIn }, withState, patchState, getState, watchState, withComputed, deepComputed, withMethods, signalMethod, rxMethod, withProps, withLinkedState, withHooks (onInit/onDestroy), signalStoreFeature / withFeature, withEntities and its entity updaters, and unprotected in a test. Use the full answer in signals-17 as your reference.`,endpoints:[{path:`/pokemon?limit=`,note:`Queried whenever the filter changes`},{path:`/type/{type}`,note:`Filter chips`}],steps:[{title:`State and the write primitives`,task:`Define the initial state with withState (filter, limit, offset, loading, error). Show patchState with both a partial object and a PartialStateUpdater that changes two related fields atomically (for example offset and loading). Read a plain snapshot with getState() inside a non-reactive helper, and register watchState() in onInit to log each state change with its returned destroy() handle. Mark any private field with a leading underscore and confirm it is not exposed as a state signal.`,learn:`signalStore, withState, patchState, getState and watchState`},{title:`Derived state, shallow and deep`,task:`Expose visibleCount, total and pageNumbers with withComputed. Add a deepComputed for a nested derived object such as { summary, hasNext }. Do not claim computed replaces shareReplay: computed memoizes synchronous derived values, while shareReplay shares an Observable execution. Change only the offset and verify which computeds recalculate.`,learn:`withComputed and deepComputed`},{title:`Every way to add a method`,task:`In withMethods, write setType, setPage and resetFilters as plain methods instead of Subjects, add a signalMethod for a one-way callback such as logging an analytics event, and implement load as an rxMethod<{ type; limit; offset }> with switchMap and catchError inside. Type rapidly: only the latest HTTP request should survive, and a 404 must not kill future loads.`,learn:`withMethods, signalMethod and rxMethod`},{title:`Props, linked state and lifecycle hooks`,task:`Use withProps to hold injected collaborators or constants that are not state. Use withLinkedState with linkedSignal() for a selectedPokemon that resets to the first result whenever the result list changes. In withHooks, call load() from onInit, register a watchState cleanup, and note that rxMethod subscriptions are cleaned up automatically on destroy. Guard browser-only localStorage if the app uses SSR.`,learn:`withProps, withLinkedState and withHooks`},{title:`Normalised entities`,task:`Compose withEntities<Pokemon>() instead of storing a raw results array. Replace the manual list update with setAllEntities(items) inside patchState, and add addEntity, updateEntity, upsertEntity and removeEntity methods (with entityConfig if you use multiple collections). Explain why updating one Pokémon by id does not require rebuilding the whole filter state.`,learn:`withEntities and entity updaters`},{title:`Reusable features and test access`,task:`Extract a small feature (for example reset tracking or request status) with signalStoreFeature and compose it into DexStore with withFeature. Then write a unit test that uses unprotected(DexStore) to set() a state signal directly before asserting a computed value, and explain why production code should still go through patchState.`,learn:`signalStoreFeature, withFeature and unprotected`}],stretch:[`Compare with the RxJS BehaviorSubject store for the same operations.`,`Turn the HTTP call into a resource() / rxResource() so you do not need a loading flag by hand.`,`Add a withCallStatus-style custom feature and reuse it across two different stores.`],starter:`import { computed, inject, linkedSignal } from '@angular/core';
+import {
+  deepComputed, getState, patchState, signalMethod, signalStore, signalStoreFeature,
+  watchState, withComputed, withFeature, withHooks, withLinkedState,
+  withMethods, withProps, withState,
+} from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import {
+  addEntity, removeEntity, setAllEntities, updateEntity, upsertEntity, withEntities,
+} from '@ngrx/signals/entities';
 import { EMPTY, catchError, pipe, switchMap, tap } from 'rxjs';
 
 interface DexState {
   type: string;
   limit: number;
   offset: number;
-  results: PokemonList | null;
   loading: boolean;
   error: string | null;
 }
 
+// A reusable custom feature for withFeature()
+const withResetCounter = () =>
+  signalStoreFeature(
+    withState({ resets: 0 }),
+    withMethods((store) => ({
+      recordReset() {
+        patchState(store, ({ resets }) => ({ resets: resets + 1 }));
+      },
+    })),
+  );
+
 export const DexStore = signalStore(
   { providedIn: 'root' },
   withState<DexState>({
-    type: 'all', limit: 20, offset: 0,
-    results: null, loading: false, error: null,
+    type: 'all', limit: 20, offset: 0, loading: false, error: null,
   }),
-  withComputed((state) => ({
-    total: computed(() => state.results()?.count ?? 0),
-    pokemon: computed(() => state.results()?.results ?? []),
+  withEntities<Pokemon>(),
+  withFeature(withResetCounter()),
+  withProps(() => ({ api: inject(PokemonApi) })),
+  withLinkedState((store) => ({
+    selectedId: linkedSignal(() => store.entityIds()[0] ?? null),
   })),
-  withMethods((state, api = inject(PokemonApi)) => {
+  withComputed((store) => ({
+    total: computed(() => store.entityIds().length),
+    summary: deepComputed(() => ({ loading: store.loading(), count: store.entityIds().length })),
+  })),
+  withMethods((store) => {
     const load = rxMethod<{ type: string; limit: number; offset: number }>(
       pipe(
-        tap(() => patchState(state, { loading: true, error: null })),
+        tap(() => patchState(store, { loading: true, error: null })),
         switchMap((filter) =>
-          api.getPokemonList(filter).pipe(
-            tap((results) => patchState(state, { results, loading: false })),
+          store.api.getPokemonList(filter).pipe(
+            tap((list) => patchState(store, setAllEntities(list.results), { loading: false })),
             catchError((error: unknown) => {
-              patchState(state, {
+              patchState(store, {
                 loading: false,
                 error: error instanceof Error ? error.message : 'Request failed',
               });
@@ -982,16 +1271,30 @@ export const DexStore = signalStore(
     return {
       load,
       setType(type: string) {
-        patchState(state, { type, offset: 0 });
-        load({ type, limit: state.limit(), offset: 0 });
+        patchState(store, ({ offset }) => ({ type, offset: 0, loading: true }));
+        load({ type, limit: store.limit(), offset: 0 });
       },
       setPage(offset: number) {
-        patchState(state, { offset });
-        load({ type: state.type(), limit: state.limit(), offset });
+        patchState(store, { offset });
+        load({ type: store.type(), limit: store.limit(), offset });
       },
+      logSnapshot: signalMethod<void>(() => console.log(getState(store))),
+      add(pokemon: Pokemon) { patchState(store, addEntity(pokemon)); },
+      rename(id: number, name: string) {
+        patchState(store, updateEntity({ id, changes: { name } }));
+      },
+      upsert(pokemon: Pokemon) { patchState(store, upsertEntity(pokemon)); },
+      remove(id: number) { patchState(store, removeEntity(id)); },
     };
   }),
-);`,covers:[`signals-1`,`signals-3`,`signals-2`]},{id:`signals-effects`,category:`signals`,title:`Effects: when to use them, and when to walk away`,summary:`Practise effect, untracked, cleanup and computed in real situations.`,durationMinutes:30,prompt:`Create one component called EffectsComponent and solve each situation below in it.
+  withHooks({
+    onInit(store) {
+      const watcher = watchState(store, (state) => console.log('type', state.type));
+      store.load({ type: 'all', limit: store.limit(), offset: 0 });
+      // call watcher.destroy() when appropriate
+    },
+  }),
+);`,covers:[`signals-17`,`signals-1`,`signals-3`,`signals-2`,`signals-8`,`signals-14`]},{id:`signals-effects`,category:`signals`,title:`Effects: when to use them, and when to walk away`,summary:`Practise effect, untracked, cleanup and computed in real situations.`,durationMinutes:30,prompt:`Create one component called EffectsComponent and solve each situation below in it.
 Use buttons to change signals and check the console after each click.
 Import effect, computed, signal and untracked from '@angular/core'. No API calls needed.`,endpoints:[{path:`/pokemon?limit=20`,note:`Optional real source if you want an effect to react to loaded data`}],steps:[{title:`Save the filter`,task:`Create filter = signal("all"). Write an effect that saves it to localStorage and logs it. Expected: it logs "all" once at start, then on each change. Call set("fire"), set("water") and set("grass") in one click: only "grass" is logged.`,learn:`What effects are and when they run`},{title:`Read without tracking`,task:`Add user = signal("Ash"). Log both filter and user in the effect, and confirm that changing either one re-runs it. Now read user inside untracked(). Expected: only a filter change logs, showing the latest user.`,learn:`When you need untracked()`},{title:`The lost dependency`,task:`Inside an effect, read filter() inside a setTimeout callback. Change the filter. Expected: the effect does not run again. Fix it by reading filter() before the setTimeout.`,learn:`Only synchronous reads are tracked`},{title:`Clean up`,task:`Bind an input to query = signal(""). In an effect, start a 500ms setTimeout that logs the query, and clear it with onCleanup. Type quickly. Expected: one log after you stop.`,learn:`Effect cleanup`},{title:`The circular update`,task:`Create count = signal(0). In an effect, if count() < 5, set count to count() + 1, then log count. Before running, predict how many times it runs. Explain why a missing condition would be dangerous.`,learn:`Why setting signals inside an effect is risky`},{title:`Replace an effect with computed`,task:`Create price = signal(100), qty = signal(2) and total = signal(0). Keep total updated with an effect. Then replace both total and the effect with computed(). Read total() right after qty.set(3) in each version. Expected: the effect version still shows 200, computed shows 300.`,learn:`Effects are for side effects, not derived values`}],stretch:[`Keep the EffectRef returned by effect(), call destroy() from a button and confirm it stops running.`,`Create an effect inside a click handler, read the error, then fix it by passing { injector }.`,`Use linkedSignal() for a selected item that resets when the list changes.`],starter:`readonly filter = signal('all');
 readonly user = signal('Ash');
@@ -1084,4 +1387,4 @@ http.createServer((req, res) => {
 
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ status }));
-}).listen(3000);`,covers:[`misc-22`,`misc-15`,`misc-7`,`misc-20`]}];var N=[...p,...u,...m,...g,...f,...y,...w,...b];var k=class s{minutes=SP.required();formatted=qD(()=>{let a=this.minutes(),e=Math.floor(a/60),t=a%60;return e?t?`${e} hr ${t} min`:`${e} hr`:`${t} min`});static ɵfac=function(e){return new(e||s)};static ɵcmp=UE({type:s,selectors:[[`app-poc-duration`]],inputs:{minutes:[1,`minutes`]},decls:7,vars:1,consts:[[1,`poc-duration`,`inline-flex`,`items-center`,`gap-1`,`whitespace-nowrap`,`text-(--mat-sys-primary)`],[1,`sr-only`],[`aria-hidden`,`true`,1,`material-symbols-outlined`],[`data-testid`,`duration`]],template:function(e,t){e&1&&(Ac(0,`span`,0)(1,`span`,1),SD(2,`Takes about`),Rc(),Ac(3,`span`,2),SD(4,`timer`),Rc(),Ac(5,`span`,3),SD(6),Rc()()),e&2&&(Ev(6),oh(t.formatted()))},encapsulation:2})};export{k as n,N as t};
+}).listen(3000);`,covers:[`misc-22`,`misc-15`,`misc-7`,`misc-20`]}];var U=[...p,...u,...m,...g,...f,...y,...w,...b];var k=class s{minutes=SP.required();formatted=qD(()=>{let a=this.minutes(),e=Math.floor(a/60),t=a%60;return e?t?`${e} hr ${t} min`:`${e} hr`:`${t} min`});static ɵfac=function(e){return new(e||s)};static ɵcmp=UE({type:s,selectors:[[`app-poc-duration`]],inputs:{minutes:[1,`minutes`]},decls:7,vars:1,consts:[[1,`poc-duration`,`inline-flex`,`items-center`,`gap-1`,`whitespace-nowrap`,`text-(--mat-sys-primary)`],[1,`sr-only`],[`aria-hidden`,`true`,1,`material-symbols-outlined`],[`data-testid`,`duration`]],template:function(e,t){e&1&&(Ac(0,`span`,0)(1,`span`,1),SD(2,`Takes about`),Rc(),Ac(3,`span`,2),SD(4,`timer`),Rc(),Ac(5,`span`,3),SD(6),Rc()()),e&2&&(Ev(6),oh(t.formatted()))},encapsulation:2})};export{k as n,U as t};

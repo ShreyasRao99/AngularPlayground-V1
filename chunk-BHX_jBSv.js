@@ -918,7 +918,241 @@ load(id).catch(handle);`,explanation:`Same sequential flow, flat and with one er
     map(orders => ({ user, orders }))
   )),
   catchError(err => { this.error.set(err); return EMPTY; })
-).subscribe(({ user, orders }) => this.view.set({ user, orders }));`,explanation:`Operators express sequencing, cancellation and errors instead of nested callbacks.`}],tags:[`NEW`]}],angular:[{id:`angular-1`,category:`angular`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is a component in Angular?`,answer:`A **component** is an Angular building block that combines an HTML template, styles and a TypeScript class that holds the logic and state. Components are standalone by default in modern Angular and import the dependencies they use directly in their imports array.`,examples:[{title:`A standalone component`,code:`import { Component, inject } from '@angular/core';
+).subscribe(({ user, orders }) => this.view.set({ user, orders }));`,explanation:`Operators express sequencing, cancellation and errors instead of nested callbacks.`}],tags:[`NEW`]},{id:`js-42`,category:`javascript`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`How do you debounce a function in plain JavaScript, without RxJS or a library?`,answer:"**Debouncing** delays a function until a quiet period has passed: every new call cancels the previous timer and starts a fresh one, so the function runs once, `wait` ms after the *last* call. Keep the timer id in a closure so it is private to the debounced function, and forward `this` and the arguments with a regular `function` plus `fn.apply(this, args)` rather than an arrow function.\n\nA complete implementation also returns `cancel()` to clear a pending call (call it on component destroy) and `flush()` to run a pending call immediately, for example when a user submits a form before the debounce window ends. A **leading** option lets you run on the first call instead of the last, or both, which is useful for a button that should react immediately but not repeat.\n\nUse debounce for search-as-you-type, autosave, resize and validation after typing; use throttle instead when the work must happen *during* a continuous stream (see `js-43`). The usual bugs are losing `this` by using an arrow inside the wrapper, forgetting to clear the timer on teardown, and debouncing the state update instead of the expensive work.",examples:[{title:`debounce with cancel and flush`,code:`function debounce(fn, wait = 300, { leading = false } = {}) {
+  let timer = null;
+  let lastArgs = null;
+  let lastThis = null;
+
+  function invoke() {
+    timer = null;
+    const args = lastArgs;
+    const ctx = lastThis;
+    lastArgs = lastThis = null;
+    return fn.apply(ctx, args);
+  }
+
+  function debounced(...args) {
+    const callNow = leading && timer === null;
+    lastArgs = args;
+    lastThis = this;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(invoke, wait);
+    if (callNow) return invoke();
+  }
+
+  debounced.cancel = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    lastArgs = lastThis = null;
+  };
+
+  debounced.flush = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      return invoke();
+    }
+  };
+
+  return debounced;
+}
+
+const search = debounce((query) => console.log('fetch', query), 300);
+search('pik'); search('pika'); search('pikachu'); // logs "fetch pikachu" once
+search.cancel();`,explanation:`Each call resets the timer and overwrites the stored arguments, so only the last call survives the quiet window. cancel() prevents a pending call from firing after teardown; flush() forces it to run now.`},{title:`Wiring it to an input, with cleanup`,code:`const input = document.querySelector('#search');
+const onInput = debounce((value) => loadResults(value.trim()), 250);
+
+input.addEventListener('input', (event) => onInput(event.target.value));
+
+// Later, when the view is destroyed:
+input.removeEventListener('input', onInput); // note: pass the same listener reference
+onInput.cancel();`,explanation:`Register the debounced function itself as the listener so it can be removed later. In Angular this cleanup belongs in ngOnDestroy or DestroyRef; usually the RxJS debounceTime operator is simpler there.`}],tags:[`NEW`]},{id:`js-43`,category:`javascript`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`How do you throttle a function in plain JavaScript, and how is it different from debounce?`,answer:'**Throttling** guarantees a function runs *at most once per `wait` ms* during continuous activity, while **debouncing** waits for the activity to stop and runs only once at the end. Debounce answers "what is the final value?" (search input, autosave); throttle answers "give me steady updates while this keeps happening" (scroll position, mousemove, drag, rapid button clicks).\n\nThe simplest version is **leading-edge** throttle: store `lastRun`, and if `now - lastRun >= wait`, call `fn` immediately and update `lastRun`; otherwise ignore the call. A **trailing** call can be scheduled with a timer so the final state is not lost, plus `cancel()` to clear it on teardown. Throttle does not queue every intermediate call the way `concatMap` would - skipped calls are dropped.\n\nIn Angular, prefer RxJS `throttleTime` / `auditTime` / `debounceTime` inside a stream; plain-JS versions are for raw DOM listeners and utility code. Do not confuse throttling with `exhaustMap` (which ignores new work until the *async* work finishes, rather than for a fixed time).',examples:[{title:`throttle with leading and trailing calls`,code:`function throttle(fn, wait = 200, { trailing = true } = {}) {
+  let lastRun = 0;
+  let timer = null;
+  let lastArgs = null;
+  let lastThis = null;
+
+  function invoke() {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    lastRun = Date.now();
+    const args = lastArgs;
+    const ctx = lastThis;
+    lastArgs = lastThis = null;
+    return fn.apply(ctx, args);
+  }
+
+  function throttled(...args) {
+    lastArgs = args;
+    lastThis = this;
+    const remaining = wait - (Date.now() - lastRun);
+
+    if (remaining <= 0) {
+      return invoke();
+    }
+    if (trailing && timer === null) {
+      timer = setTimeout(invoke, remaining);
+    }
+  }
+
+  throttled.cancel = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = lastArgs = lastThis = null;
+  };
+
+  return throttled;
+}
+
+const onScroll = throttle(() => console.log('scroll', window.scrollY), 100);
+window.addEventListener('scroll', onScroll, { passive: true });`,explanation:`The first event in a burst runs immediately, at most one call runs every 100ms, and trailing: true makes sure the final scroll position is still reported. cancel() clears a queued trailing call.`},{title:`Debounce vs throttle at a glance`,code:`// Calls at t = 0, 50, 100, 150, 200, 250ms with wait = 100ms
+// debounce(fn, 100)   -> runs once at 350ms (100ms after the last call)
+// throttle(fn, 100)   -> runs at 0, 100, 200ms (and optionally 350ms trailing)
+// no wrapper          -> runs at 0, 50, 100, 150, 200, 250ms`,explanation:`Debounce collapses a burst into one final call; throttle lowers the rate of a burst while it is still happening.`}],tags:[`NEW`]},{id:`js-44`,category:`javascript`,difficulty:`basic`,scenarioBased:!1,isMarked:!1,question:`How do you build a counter button with plain JavaScript (increment, decrement, reset and a limit)?`,answer:"Keep the count in one variable as the **single source of truth**, and have one `render()` function write that value into the DOM and set the disabled state of the buttons. Every event handler calls a small `setCount(next)` that clamps the value to the allowed range, calls `render()`, and never touches the DOM text directly - otherwise several handlers can drift out of sync.\n\nA `createCounter()` factory with the count inside a closure keeps the state private and returns only `{ increment, decrement, reset, value }`, which is the same encapsulation pattern used in `js-3` and `js-45`. Use `addEventListener` rather than inline `onclick` attributes so behaviour stays separate from markup and listeners can be removed, and set `disabled` on the minus button at zero and the plus button at the maximum instead of letting the count go out of range.\n\nThis is the smallest possible version of the state -> view loop that Angular, signals and NgRx automate: an event updates state, and the view is derived from that state.",examples:[{title:`Complete plain-JS counter with private state`,code:`// <button id="dec">-</button>
+// <output id="value">0</output>
+// <button id="inc">+</button>
+// <button id="reset">Reset</button>
+
+function createCounter({ min = 0, max = 10, initial = 0 } = {}) {
+  let count = initial;
+  const output = document.querySelector('#value');
+  const dec = document.querySelector('#dec');
+  const inc = document.querySelector('#inc');
+  const reset = document.querySelector('#reset');
+
+  function render() {
+    output.textContent = String(count);
+    dec.disabled = count <= min;
+    inc.disabled = count >= max;
+  }
+
+  function setCount(next) {
+    count = Math.min(max, Math.max(min, next));
+    render();
+  }
+
+  const onInc = () => setCount(count + 1);
+  const onDec = () => setCount(count - 1);
+  const onReset = () => setCount(initial);
+
+  inc.addEventListener('click', onInc);
+  dec.addEventListener('click', onDec);
+  reset.addEventListener('click', onReset);
+  render();
+
+  return {
+    value: () => count,
+    destroy() {
+      inc.removeEventListener('click', onInc);
+      dec.removeEventListener('click', onDec);
+      reset.removeEventListener('click', onReset);
+    },
+  };
+}
+
+const counter = createCounter({ min: 0, max: 5 });
+// counter.destroy() when the widget is removed`,explanation:`count is private to the closure; every button goes through setCount and render, so the label and disabled states can never disagree. destroy() removes the exact listener references that were registered.`}],tags:[`NEW`]},{id:`js-45`,category:`javascript`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is currying in JavaScript, and how is it different from partial application?`,answer:"**Currying** transforms a function of several arguments into a chain of single-argument functions: `add(1, 2, 3)` becomes `add(1)(2)(3)`. Each call returns a new function until all arguments have been supplied, then the original computation runs. **Partial application** fixes some arguments now and returns a function that takes *the rest at once*, for example `const add5 = (b) => add(5, b)` - it does not require one argument per step.\n\nCurrying shines when you build reusable, configurable functions: a `log(level)(message)` logger, a `hasType(type)(pokemon)` predicate for `filter`, or event/callback factories where the first argument is fixed context. A generic `curry` helper reads `fn.length` and recurses with collected arguments; note that default parameters and rest parameters change `fn.length`, and arrow functions do not curry themselves automatically.\n\nBecause each step is pure when the underlying function is pure, currying composes well with `js-46` immutability and `js-47` composition. Watch `this`: a curried wrapper should call the original with `.apply(context, allArgs)` if it depends on a receiver.",examples:[{title:`Currying vs partial application`,code:`const add = (a, b, c) => a + b + c;
+
+// Curried: one argument at a time
+const curriedAdd = (a) => (b) => (c) => a + b + c;
+curriedAdd(1)(2)(3); // 6
+
+// Partial application: fix some args, take the rest together
+const add10 = (b, c) => add(10, b, c);
+add10(2, 3); // 15
+
+// Generic curry using fn.length
+function curry(fn) {
+  return function curried(...args) {
+    if (args.length >= fn.length) return fn.apply(this, args);
+    return (...more) => curried.apply(this, [...args, ...more]);
+  };
+}
+
+const curried = curry(add);
+curried(1)(2)(3);   // 6
+curried(1, 2)(3);   // 6 - collected arguments work too
+curried(1)(2, 3);   // 6
+
+// Practical: reusable predicates
+const hasType = curry((type, pokemon) => pokemon.types.includes(type));
+const fireOnly = hasType('fire');
+pokemons.filter(fireOnly);`,explanation:`curriedAdd is explicitly unary per call; curry() derives the arity from fn.length and collects arguments until it is satisfied. hasType("fire") is partially applied and can be passed straight to filter.`}],tags:[`NEW`]},{id:`js-46`,category:`javascript`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What does immutability mean in functional JavaScript, and how do you update nested state without mutating it?`,answer:'**Immutability** means you never change an existing value in place: to "update" something you create a new value with the desired changes and leave the old one untouched. `const` only stops *reassignment*, not mutation - `const a = []; a.push(1)` is legal.\n\nSpread and `Object.assign` are **shallow**: copying `{ ...state }` shares the same nested objects, so mutating `state.user.name` through the copy still changes the original. To update nested state immutably, spread **every level along the path** being changed, returning untouched sibling references as they are. For arrays, prefer non-mutating methods (`map`, `filter`, `concat`, `slice`, `toSorted`, `toSpliced`, `toReversed`) over `push`, `splice` and `sort`.\n\nThe payoff in Angular is concrete: OnPush components, `computed` signals, pure pipes and memoised selectors compare references, so a new top-level reference tells them something changed while an in-place mutation can silently leave the UI stale. Immutability also makes undo/redo, time travel and safe sharing trivial. For deeply nested or large structures, `structuredClone` or a library such as Immer avoids hand-writing spreads; `Object.freeze` is shallow and only helps catch accidental mutation in development.',examples:[{title:`Immutable nested update, one spread per level`,code:`const state = {
+  user: { name: 'Ash', address: { city: 'Pallet' } },
+  favourites: ['pikachu'],
+};
+
+// Bad: mutates the original user.address
+// state.user.address.city = 'Viridian';
+
+const next = {
+  ...state,
+  user: {
+    ...state.user,
+    address: { ...state.user.address, city: 'Viridian' },
+  },
+  favourites: [...state.favourites, 'charmander'],
+};
+
+state.user.address.city; // 'Pallet' - unchanged
+next.user.address.city;  // 'Viridian'
+next.user.name === state.user.name; // true - untouched branch reused`,explanation:`Only the objects on the changed path get new references; unchanged branches are shared, which keeps reference-equality checks cheap and accurate.`},{title:`Non-mutating array operations and deep copy`,code:`const ids = [3, 1, 2];
+
+ids.toSorted((a, b) => a - b);          // [1, 2, 3]; ids is still [3, 1, 2]
+ids.toSpliced(1, 1, 9);                // [3, 9, 2]; ids is still [3, 1, 2]
+ids.map((id) => ({ id }));             // new array of new objects
+ids.filter((id) => id > 1);            // [3, 2]
+
+const snapshot = structuredClone(state); // deep copy when you really need one
+Object.freeze(snapshot);                  // shallow: only top-level properties frozen`,explanation:`toSorted/toSpliced are the immutable counterparts of sort/splice. structuredClone deep-copies plain data; Object.freeze does not freeze nested objects.`}],tags:[`NEW`]},{id:`js-47`,category:`javascript`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What are function composition and piping in JavaScript, and how do they relate to pure functions?`,answer:"**Composition** combines small single-purpose functions so the output of one becomes the input of the next. `compose(f, g, h)(x)` runs **right to left** (`f(g(h(x)))`, like mathematical composition); `pipe(f, g, h)(x)` runs **left to right** (`h(g(f(x)))`), which reads naturally for data processing pipelines. Both are usually written with `reduceRight` / `reduce` over the function list.\n\nComposition only stays predictable when the stages are **pure** (`js-29`): same input, same output, no shared mutable state or side effects. A hidden `Date.now()`, random value or array mutation inside one stage makes the pipeline order-dependent and hard to test. Keep side effects (logging, HTTP, DOM writes) at the edges of the pipeline, and pass plain data through the middle.\n\nYou already use this idea in RxJS: `observable.pipe(map(...), filter(...), switchMap(...))` is left-to-right piping of stream operators. The same helper works for formatting API responses, normalising search strings, or transforming state before rendering.",examples:[{title:`compose, pipe and a practical pipeline`,code:`const pipe = (...fns) => (value) =>
+  fns.reduce((acc, fn) => fn(acc), value);
+
+const compose = (...fns) => (value) =>
+  fns.reduceRight((acc, fn) => fn(acc), value);
+
+const trim = (s) => s.trim();
+const lower = (s) => s.toLowerCase();
+const slug = (s) => s.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const toSlug = pipe(trim, lower, slug);
+const toSlugComposed = compose(slug, lower, trim);
+
+toSlug('  Mr. Mime  ');       // 'mr-mime'
+toSlugComposed('  Mr. Mime  '); // 'mr-mime'
+
+// Pure stages over data, side effect only at the end
+const normalisePokemon = pipe(
+  (list) => list.filter((p) => p.types.includes('fire')),
+  (list) => list.map((p) => ({ name: p.name, id: p.id })),
+  (list) => list.toSorted((a, b) => a.name.localeCompare(b.name)),
+);
+console.log(normalisePokemon(pokemons));`,explanation:`pipe applies stages left to right, compose right to left. Every stage takes a value and returns a new value, so the result is deterministic and each stage can be unit tested on its own.`}],tags:[`NEW`]},{id:`js-48`,category:`javascript`,difficulty:`basic`,scenarioBased:!1,isMarked:!1,question:`What is the difference between Array.isArray() and typeof, and why does typeof [] return 'object'?`,answer:"`typeof` reports a value's primitive type tag: `'string'`, `'number'`, `'boolean'`, `'undefined'`, `'function'`, `'symbol'`, `'bigint'` - and `'object'` for *everything else*. Arrays, `null`, dates, maps and regular expressions all get `'object'` because arrays are objects with special numeric keys and a length property; that classification dates back to the first JavaScript spec and cannot be changed without breaking existing code. `typeof null` is also `'object'`, a well-known historical bug.\n\n`Array.isArray(value)` asks a specific question: is this value actually an array? It returns `true` only for real arrays, and unlike `value instanceof Array` it works across realms - an array created in an iframe, a different window or a worker fails `instanceof Array` in the parent realm but passes `Array.isArray`.\n\nSo use `Array.isArray(x)` to test arrays, `x === null` to test null, and `typeof x === 'object' && x !== null` when you mean 'some non-null object'. For distinguishing other built-ins such as `Date` or `Map`, use `Object.prototype.toString.call(x)` or a specific check like `x instanceof Map`. In TypeScript, `Array.isArray` also narrows a union to an array type.",examples:[{title:`typeof vs Array.isArray vs instanceof`,code:`typeof [];                 // 'object'
+typeof null;               // 'object'  (historical bug)
+typeof {};                 // 'object'
+typeof new Date();         // 'object'
+typeof (() => {});         // 'function'
+
+Array.isArray([]);         // true
+Array.isArray({ 0: 'a', length: 1 }); // false - array-like, not an array
+Array.isArray(null);       // false
+Array.isArray('abc');      // false
+
+// Cross-realm array (iframe / other window)
+const iframeArray = document.createElement('iframe').contentWindow.Array;
+const cross = new iframeArray(1, 2, 3);
+cross instanceof Array;    // false - different realm's Array constructor
+Array.isArray(cross);      // true  - works across realms
+
+// Correct guards
+function isNonNilObject(value) {
+  return typeof value === 'object' && value !== null;
+}
+function describe(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  if (typeof value === 'object') return 'object';
+  return typeof value;
+}`,explanation:`typeof cannot distinguish arrays from other objects, while Array.isArray can and is realm-safe. Checking value === null before treating 'object' as an object avoids the typeof null trap.`}],tags:[`NEW`]}],angular:[{id:`angular-1`,category:`angular`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is a component in Angular?`,answer:`A **component** is an Angular building block that combines an HTML template, styles and a TypeScript class that holds the logic and state. Components are standalone by default in modern Angular and import the dependencies they use directly in their imports array.`,examples:[{title:`A standalone component`,code:`import { Component, inject } from '@angular/core';
 import { UserCard } from './user-card';
 
 @Component({
@@ -2083,7 +2317,83 @@ Migrate by feature/route behind flags or branch-by-abstraction: introduce Materi
   billing/
 shared/ (ui, pipes)  <-- no business logic
 core/   (auth, http, config) <-- singletons
-// lint: features/orders cannot import features/billing`,explanation:`Domain folders + lint-enforced imports prevent a "shared" dumping ground.`}],tags:[`NEW`]}],performance:[{id:`performance-1`,category:`performance`,difficulty:`advanced`,scenarioBased:!1,isMarked:!1,question:`What happens when a user types a URL into the browser and presses enter?`,answer:`The first question of this category, and the one that reveals whether you actually understand the network or just the framework. Walk it in order without skipping: URL parsing, DNS resolution to an IP, TCP connection, TLS handshake, the HTTP request, the response, and then what the **browser** does with the bytes.
+// lint: features/orders cannot import features/billing`,explanation:`Domain folders + lint-enforced imports prevent a "shared" dumping ground.`}],tags:[`NEW`]},{id:`angular-78`,category:`angular`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`How do you build a collapsible JSON viewer in Angular using a recursive component?`,answer:'Render **one node** with a component that renders *itself* for each nested value - that is the recursion. A node is expandable only when its value is a non-null object or array; primitives and `null` render as a leaf. The component takes `key` and `value` via `input()`, holds `expanded = signal(false)` locally (or opens the first couple of levels by default), and uses `@for` over `Object.entries(value)` for objects or `value.entries()` for arrays, with a stable `track` key so collapsing one branch does not destroy siblings.\n\nA standalone component already has **itself in scope**, so `<app-json-node>` works inside its own template without adding the class to `imports` or reaching for `forwardRef` (`forwardRef` is only needed for two components that import each other). Keep the template branch order explicit: `null` first (because `typeof null === "object"`), then arrays, then objects, then primitives; the `json` pipe is fine for a leaf preview but cannot give you interactive expand/collapse.\n\nFor robustness, add a `depth` input with a maximum depth or a `WeakSet` of seen objects to avoid infinite recursion on cyclic data, use `ChangeDetectionStrategy.OnPush` since each node owns its `expanded` signal, and put a `<button type="button" [attr.aria-expanded]="expanded()">` on the toggle for keyboard and screen-reader users.',examples:[{title:`Recursive JsonNodeComponent`,code:`@Component({
+  selector: 'app-json-node',
+  // No imports needed: a component can use its own selector in its template.
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: \`
+    @if (isBranch(value())) {
+      <div class="branch">
+        <button
+          type="button"
+          [attr.aria-expanded]="expanded()"
+          (click)="expanded.update((v) => !v)"
+        >
+          {{ expanded() ? '\u25BE' : '\u25B8' }} {{ key() }} {{ isArray(value()) ? '[' + length() + ']' : '{' + length() + '}' }}
+        </button>
+        @if (expanded() && depth() < maxDepth) {
+          <ul class="children">
+            @for (entry of entries(); track entry.key) {
+              <li>
+                <app-json-node [key]="entry.key" [value]="entry.value" [depth]="depth() + 1" />
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    } @else {
+      <span>
+        <strong>{{ key() }}:</strong>
+        <code>{{ formatLeaf(value()) }}</code>
+      </span>
+    }
+  \`,
+})
+export class JsonNodeComponent {
+  readonly key = input.required<string>();
+  readonly value = input.required<unknown>();
+  readonly depth = input(0);
+  readonly maxDepth = 12;
+
+  readonly expanded = signal(false);
+  readonly isBranch = (value: unknown): value is Record<string, unknown> | unknown[] =>
+    value !== null && typeof value === 'object';
+  readonly isArray = (value: unknown): boolean => Array.isArray(value);
+  readonly length = computed(() => this.entries().length);
+
+  readonly entries = computed(() => {
+    const value = this.value();
+    if (Array.isArray(value)) {
+      return value.map((item, index) => ({ key: String(index), value: item }));
+    }
+    if (value !== null && typeof value === 'object') {
+      return Object.entries(value).map(([key, item]) => ({ key, value: item }));
+    }
+    return [];
+  });
+
+  formatLeaf(value: unknown): string {
+    return value === null ? 'null' : typeof value === 'string' ? \`"\${value}"\` : String(value);
+  }
+}
+
+// Parent:
+// <app-json-node key="pokemon" [value]="pokemon()" />`,explanation:`The component recurses through its own tag for each child entry. Primitives and null stop the recursion, expanded state lives per node, and depth() < maxDepth guards pathological input.`},{title:`Guarding cyclic objects and choosing track keys`,code:`// If the JSON can contain circular references, pass seen ancestors down:
+// readonly seen = input<WeakSet<object>>(new WeakSet());
+// isBranch = (value: unknown) =>
+//   value !== null && typeof value === 'object' && !this.seen().has(value);
+//
+// In the template when recursing:
+// [seen]="nextSeen(value())"
+//
+// nextSeen(value: object): WeakSet<object> {
+//   const next = new WeakSet(this.seen());
+//   next.add(value);
+//   return next;
+// }
+
+// track entry.key is stable across expand/collapse; track $index would reuse
+// the wrong node component when an object's keys change.`,explanation:`A WeakSet of ancestors prevents infinite recursion on cyclic graphs, and a stable track key preserves each branch’s expanded signal when the data refreshes.`}],tags:[`NEW`]}],performance:[{id:`performance-1`,category:`performance`,difficulty:`advanced`,scenarioBased:!1,isMarked:!1,question:`What happens when a user types a URL into the browser and presses enter?`,answer:`The first question of this category, and the one that reveals whether you actually understand the network or just the framework. Walk it in order without skipping: URL parsing, DNS resolution to an IP, TCP connection, TLS handshake, the HTTP request, the response, and then what the **browser** does with the bytes.
 
 Two details that separate a strong answer from a recited one: DNS and TLS both happen before any application code runs, and for a single-page app the server usually returns the same index.html for every route - so the router, not the server, decides what the user sees. Mention HTTP/2 or HTTP/3 multiplexing, and be honest about what you have measured versus what you know generally.`,examples:[{title:`Full request path to first render`,code:`DNS
 User types app.example.com/orders/42
@@ -3327,7 +3637,115 @@ source$.pipe(
   timeout(5000),                                  // error if too slow
   finalize(() => spinner.set(false)),             // cleanup on end/error/unsubscribe
 ).subscribe();
-source$.pipe(toArray()).subscribe(arr => {});      // collect, emit once at completion`,explanation:`Recover from errors, add side effects, timing, scheduling and lifecycle cleanup.`}],tags:[`NEW`]}],signals:[{id:`signals-1`,category:`signals`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is a Signal and how is it different from an RxJS Observable?`,answer:`A Signal is a synchronous, granular reactive primitive: a value you read by calling it (count()) and update with set/update, that automatically notifies consumers that depend on it. An **Observable** is an asynchronous, lazy stream you must subscribe to, with operators for retry, debounce and merging. Signals are ideal for component-local and synchronous UI state; Observables stay the tool for async event streams, HTTP and WebSockets.
+source$.pipe(toArray()).subscribe(arr => {});      // collect, emit once at completion`,explanation:`Recover from errors, add side effects, timing, scheduling and lifecycle cleanup.`}],tags:[`NEW`]},{id:`rxjs-23`,category:`rxjs`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`How would you implement autocomplete with debounce, switchMap, cancellation, error handling, loading state and keyboard navigation?`,answer:'Start from a stream of user input - `FormControl.valueChanges` or `fromEvent(input, "input")` - and build a single pipeline: `debounceTime(250)` to wait for a pause, `map(q => q.trim())`, `distinctUntilChanged()` to skip repeats, `filter(q => q.length >= 2)` for a minimum query length, then `switchMap(query => api.search(query).pipe(catchError(...)))`. **switchMap** is the key: when a newer query arrives it unsubscribes from the previous inner Observable, so an older, slower response can never overwrite newer results. `concatMap` would keep every request in order (wasteful for search), and `exhaustMap` would ignore typing while a request is in flight.\n\nPut `catchError` **inside** `switchMap` so an error (404, 500) replaces only that one search result and the outer stream stays alive for the next keystroke; a `catchError` on the outer stream would terminate autocomplete permanently. Model status explicitly - `startWith` a loading marker, or track a `loading` signal in `tap` / derive it from a `resource` or `rxResource` - and handle the empty-query case by clearing suggestions rather than calling the API.\n\nSubscribe with `toSignal` or the `async` pipe (or `takeUntilDestroyed` for a manual subscription) to avoid leaks. Finally, make it usable: `role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, ArrowUp/ArrowDown/Enter/Escape handlers, and `(mousedown)` (or preventing blur) on suggestions so clicking an option fires before the input blur clears the list.',examples:[{title:`Complete autocomplete component with signals`,code:`@Component({
+  selector: 'app-autocomplete',
+  imports: [ReactiveFormsModule],
+  template: \`
+    <input
+      [formControl]="query"
+      type="text"
+      role="combobox"
+      [attr.aria-expanded]="showSuggestions()"
+      aria-controls="suggestions"
+      [attr.aria-activedescendant]="activeIndex() >= 0 ? 'option-' + activeIndex() : null"
+      (keydown)="onKeydown($event)"
+      (blur)="onBlur()"
+      (focus)="blurred.set(false)"
+    />
+    @if (loading()) { <p>Searching...</p> }
+    @if (error()) { <p>{{ error() }}</p> }
+    @if (showSuggestions()) {
+      <ul id="suggestions" role="listbox">
+        @for (item of results(); track item.name; let i = $index) {
+          <li
+            id="option-{{ i }}"
+            role="option"
+            [attr.aria-selected]="i === activeIndex()"
+            (mousedown)="select(item, $event)"
+          >{{ item.name }}</li>
+        } @empty {
+          <li>No matches</li>
+        }
+      </ul>
+    }
+  \`,
+})
+export class AutocompleteComponent {
+  private readonly api = inject(PokemonApi);
+  readonly query = new FormControl('', { nonNullable: true });
+
+  readonly activeIndex = signal(-1);
+  readonly blurred = signal(false);
+  private readonly searchError = signal<string | null>(null);
+  readonly loading = signal(false);
+  readonly error = this.searchError.asReadonly();
+
+  private readonly stream = this.query.valueChanges.pipe(
+    debounceTime(250),
+    map((q) => q.trim()),
+    distinctUntilChanged(),
+    tap(() => {
+      this.activeIndex.set(-1);
+      this.searchError.set(null);
+    }),
+    switchMap((q) => {
+      if (q.length < 2) return of([] as Pokemon[]);
+      this.loading.set(true);
+      return this.api.search(q).pipe(
+        catchError(() => {
+          this.searchError.set('Search failed, try again');
+          return of([] as Pokemon[]);
+        }),
+        finalize(() => this.loading.set(false)),
+      );
+    }),
+    takeUntilDestroyed(),
+  );
+
+  readonly results = toSignal(this.stream, { initialValue: [] as Pokemon[] });
+  readonly showSuggestions = computed(
+    () => !this.blurred() && this.query.value.trim().length >= 2,
+  );
+
+  select(item: Pokemon, event?: MouseEvent) {
+    event?.preventDefault(); // keep focus in the input so blur does not hide the list first
+    this.query.setValue(item.name);
+    this.blurred.set(true);
+    this.activeIndex.set(-1);
+  }
+
+  onBlur() {
+    this.blurred.set(true);
+  }
+
+  onKeydown(event: KeyboardEvent) {
+    const items = this.results();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.activeIndex.set(Math.min(items.length - 1, this.activeIndex() + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeIndex.set(Math.max(-1, this.activeIndex() - 1));
+    } else if (event.key === 'Enter' && this.activeIndex() >= 0) {
+      event.preventDefault();
+      this.select(items[this.activeIndex()]);
+    } else if (event.key === 'Escape') {
+      this.blurred.set(true);
+    }
+  }
+}`,explanation:`debounceTime + distinctUntilChanged cut the request count; switchMap cancels stale in-flight searches; catchError inside switchMap keeps the stream alive after a failure; toSignal + takeUntilDestroyed handle the subscription lifecycle; the template adds combobox semantics and keyboard selection.`},{title:`Why the operator order matters`,code:`// debounce BEFORE switchMap: one request after the user stops typing
+// switchMap BEFORE debounce: still cancels, but every keystroke starts work first
+
+this.query.valueChanges.pipe(
+  debounceTime(250),
+  distinctUntilChanged(),
+  switchMap((q) => this.api.search(q).pipe(
+    catchError(() => of([])),   // inside: outer stream survives
+  )),
+);
+
+// A catchError on the OUTER pipe would end autocomplete on the first 404:
+// this.query.valueChanges.pipe(..., catchError(() => of([]))) // wrong`,explanation:`Cheap synchronous filters come before the expensive inner request, and error recovery stays as close as possible to the request that can fail.`}],tags:[`NEW`]}],signals:[{id:`signals-1`,category:`signals`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is a Signal and how is it different from an RxJS Observable?`,answer:`A Signal is a synchronous, granular reactive primitive: a value you read by calling it (count()) and update with set/update, that automatically notifies consumers that depend on it. An **Observable** is an asynchronous, lazy stream you must subscribe to, with operators for retry, debounce and merging. Signals are ideal for component-local and synchronous UI state; Observables stay the tool for async event streams, HTTP and WebSockets.
 
 You bridge the two with toObservable() and toSignal().`,examples:[{title:`signal() basic read/write`,code:`import { signal, computed } from '@angular/core';
 
@@ -3504,7 +3922,85 @@ results = toSignal(this.query$.pipe(
 export class Counter {
   count = signal(0);
   inc() { this.count.update(n => n + 1); }
-}`,explanation:`Click updates the signal; the template re-renders the new value.`}],tags:[`NEW`]}],misc:[{id:`misc-2`,category:`misc`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is AOT vs JIT compilation?`,answer:`JIT compiles Angular templates and decorators at runtime in the browser, while **AOT** compiles them ahead of time during the build. AOT has been the default for years (and the only option for production builds), so this is mostly historical context now: AOT catches template errors at build time, starts faster because no compiler ships to the browser, and enables better tree shaking. You would only encounter JIT when explicitly opting into it for a legacy/local debugging scenario.`,examples:[{title:`AOT vs JIT at runtime`,code:`// JIT - compiles in the browser (needs the compiler shipped to the client)
+}`,explanation:`Click updates the signal; the template re-renders the new value.`}],tags:[`NEW`]},{id:`signals-17`,category:`signals`,difficulty:`advanced`,scenarioBased:!1,isMarked:!1,question:`What methods and features does NgRx signalStore provide, and how do you compose a store that uses them?`,answer:"A `signalStore` is a class built by composing **features**; you do not extend a base class. `withState` declares the initial state and exposes a read/write `signal` per top-level field (use `_private` to hide fields). `patchState(store, { ... })` updates one or more fields atomically, accepting either a partial object or a `PartialStateUpdater`; `getState(store)` reads a plain snapshot for non-reactive code, and `watchState(store, watcher)` runs a callback on state changes with `onCleanup`.\n\n`withComputed` derives memoised signals (with `deepComputed` for nested objects), `withMethods` adds public actions that call `patchState`, `signalMethod` wraps a one-way callback as a method, and `rxMethod` (from `@ngrx/signals/rxjs-interop`) bridges an RxJS pipeline into a method with automatic subscription cleanup and cancellation of stale work. `withProps` holds non-state fields or injected services, `withLinkedState` creates writable signals derived from other signals, and `withHooks` provides `onInit` and `onDestroy` for lifecycle work.\n\nFor reuse, `signalStoreFeature` / `withFeature` bundle state + computed + methods into a composable feature. `withEntities` (plus updaters such as `addEntity`, `setAllEntities`, `updateEntity`, `upsertEntity`, `removeEntity`, `entityConfig`) manages normalised collections by id. In tests, `unprotected` unlocks state signals so a test can `set()` them directly. The practical rule: start with `withState` + `withComputed` + `withMethods`, reach for `rxMethod` for async work and `withEntities` for collections, and only compose extra features when the store genuinely gets large.",examples:[{title:`A store composing the core features`,code:`import { computed, inject, linkedSignal } from '@angular/core';
+import {
+  deepComputed, getState, patchState, signalMethod, signalStore,
+  signalStoreFeature, watchState, withComputed,
+  withHooks, withLinkedState, withMethods, withProps, withState,
+} from '@ngrx/signals';
+import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import { addEntity, removeEntity, setAllEntities, updateEntity, withEntities } from '@ngrx/signals/entities';
+import { catchError, EMPTY, pipe, switchMap, tap } from 'rxjs';
+
+interface FilterState {
+  type: string;
+  loading: boolean;
+  error: string | null;
+}
+
+export const DexStore = signalStore(
+  { providedIn: 'root' },
+  withState<FilterState>({ type: 'all', loading: false, error: null }),
+  withEntities<Pokemon>(),               // entities, entityIds, etc.
+  withProps(() => ({ api: inject(PokemonApi) })),
+  withLinkedState((store) => ({
+    // writable signal that resets whenever the filter changes
+    selectedId: linkedSignal(() => store.entityIds()[0] ?? null),
+  })),
+  withComputed((store) => ({
+    visibleCount: computed(() => store.entityIds().length),
+    summary: deepComputed(() => ({ count: store.entities().length })),
+  })),
+  withMethods((store) => {
+    const load = rxMethod<string>(
+      pipe(
+        tap(() => patchState(store, { loading: true, error: null })),
+        switchMap((type) =>
+          store.api.search(type).pipe(
+            tap((items) => patchState(store, setAllEntities(items), { loading: false })),
+            catchError((error: unknown) => {
+              patchState(store, {
+                loading: false,
+                error: error instanceof Error ? error.message : 'Request failed',
+              });
+              return EMPTY;
+            }),
+          ),
+        ),
+      ),
+    );
+
+    return {
+      load,
+      setType(type: string) {
+        patchState(store, { type, error: null });
+        load(type);
+      },
+      add(item: Pokemon) { patchState(store, addEntity(item)); },
+      rename(id: number, name: string) {
+        patchState(store, updateEntity({ id, changes: { name } }));
+      },
+      remove(id: number) { patchState(store, removeEntity(id)); },
+      logSnapshot: signalMethod<void>(() => console.log(getState(store))),
+    };
+  }),
+  withHooks({
+    onInit(store) {
+      store.load('all');
+      watchState(store, (state) => console.log('type', state.type));
+    },
+    onDestroy() { /* subscription cleanup for rxMethod is automatic */ },
+  }),
+);
+
+// Reusable feature via signalStoreFeature + withFeature:
+const withResettable = <S extends object>() =>
+  signalStoreFeature(
+    withState({ initializedAt: 0 }),
+    withMethods((store) => ({
+      markInitialized() { patchState(store, { initializedAt: Date.now() }); },
+    })),
+  );`,explanation:`patchState is the single write primitive (here combining an entity updater with state fields); rxMethod owns async subscriptions; withProps, withLinkedState, withComputed, withHooks and signalStoreFeature add the remaining capabilities without a class hierarchy.`}],tags:[`NEW`]}],misc:[{id:`misc-2`,category:`misc`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is AOT vs JIT compilation?`,answer:`JIT compiles Angular templates and decorators at runtime in the browser, while **AOT** compiles them ahead of time during the build. AOT has been the default for years (and the only option for production builds), so this is mostly historical context now: AOT catches template errors at build time, starts faster because no compiler ships to the browser, and enables better tree shaking. You would only encounter JIT when explicitly opting into it for a legacy/local debugging scenario.`,examples:[{title:`AOT vs JIT at runtime`,code:`// JIT - compiles in the browser (needs the compiler shipped to the client)
 import '@angular/compiler';
 
 // AOT - compiled during ng build; template errors fail the BUILD`,explanation:`AOT shifts compilation to the build step: smaller runtime bundle, faster startup, template errors caught in CI.`}]},{id:`misc-6`,category:`misc`,difficulty:`medium`,scenarioBased:!1,isMarked:!1,question:`What is a standalone component?`,answer:`A **standalone component** is one that does not belong to an NgModule: it declares its own imports, services, pipes and directives directly in its imports array. Since Angular 19 standalone is the default for new apps and makes lazy-loading routes with loadComponent straightforward.`,examples:[{title:`Standalone is just an imports array`,code:`@Component({
@@ -4927,4 +5423,4 @@ it.
 P - Point
 The thing I watch for is when the ranking was set by a deadline rather than by
 the problem. That is worth revisiting out loud.`,explanation:`Naming what you refuse to trade, and separating binding constraints from
-negotiable ones, is the actual senior answer.`}]}],"system-design":[{id:`sd-1`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Collaborative Document Editor (Google Docs)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-2`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Collaborative Spreadsheet (Google Sheets)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-3`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Real-Time Chat Application (WhatsApp / Slack)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-4`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Social Media Feed (Twitter / X)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-5`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Movie Ticket Booking with Live Seat Availability (BookMyShow)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-6`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Music Streaming Frontend (Spotify)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-7`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Online Compiler / Browser Coding Playground`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-8`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Interactive Map Application (Google Maps)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-9`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Collaborative Task Management Board (Trello / Jira)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-10`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`E-Commerce Frontend (Amazon)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-11`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Video Conferencing (Google Meet / Zoom-style, WebRTC)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-12`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Real-Time Analytics / Monitoring Dashboard`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]}]};var g=`q-marked-flags`;var y=`q-read-flags`;var w=`q-flags`;var b=Object.values(m).flat();var v={"angular-7":`performance-21`,"angular-23":`performance-22`,"angular-28":`performance-23`};var k={questionData:[]};function x(n){if(!n)return[];try{let a=JSON.parse(n);return Array.isArray(a)?a:[]}catch{return[]}}function r(n,a){let t=x(n).filter(e=>typeof e?.id==`string`).map(e=>[v[e.id]??e.id,a(e)]).filter(e=>e[1]!==null);return Object.fromEntries(t)}function T(){let n=localStorage.getItem(g);if(n!==null)return r(n,e=>typeof e?.isMarked==`boolean`?e.isMarked:null);let a=localStorage.getItem(y);if(a!==null)return r(a,e=>typeof e?.isRead==`boolean`?e.isRead:null);let t=localStorage.getItem(w);return t?r(t,e=>typeof e?.forLater==`boolean`?e.forLater:null):{}}var C=V({providedIn:`root`},Q(k),$(n=>({onInit(){let a=T();H(n,{questionData:b.map(t=>z(q({},t),{isMarked:a[t.id]===!0}))}),_u(()=>{localStorage.setItem(g,JSON.stringify(n.questionData().map(({id:t,isMarked:e})=>({id:t,isMarked:e})).filter(t=>t.isMarked)))})}})),J(n=>({toggleMarked(a){H(n,t=>({questionData:t.questionData.map(e=>e.id===a?z(q({},e),{isMarked:!e.isMarked}):e)}))},replaceMarkedFlags(a){let t=new Set(a);H(n,e=>({questionData:e.questionData.map(l=>z(q({},l),{isMarked:t.has(l.id)}))}))}})));export{C as t};
+negotiable ones, is the actual senior answer.`}]}],"system-design":[{id:`sd-1`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Collaborative Document Editor (Google Docs)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-2`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Collaborative Spreadsheet (Google Sheets)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-3`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Real-Time Chat Application (WhatsApp / Slack)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-4`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Social Media Feed (Twitter / X)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-5`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Movie Ticket Booking with Live Seat Availability (BookMyShow)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-6`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Music Streaming Frontend (Spotify)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-7`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Online Compiler / Browser Coding Playground`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-8`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Interactive Map Application (Google Maps)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-9`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Collaborative Task Management Board (Trello / Jira)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-10`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`E-Commerce Frontend (Amazon)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-11`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Video Conferencing (Google Meet / Zoom-style, WebRTC)`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]},{id:`sd-12`,category:`system-design`,difficulty:`advanced`,scenarioBased:!0,isMarked:!1,question:`Real-Time Analytics / Monitoring Dashboard`,answer:`Read the full chapter for the requirements, Angular architecture, state choices, real-time behaviour, performance, reliability, security and accessibility trade-offs.`,examples:[],tags:[`NEW`]}]};var g=`q-marked-flags`;var y=`q-read-flags`;var w=`q-flags`;var b=Object.values(m).flat();var v={"angular-7":`performance-21`,"angular-23":`performance-22`,"angular-28":`performance-23`};var k={questionData:[]};function x(n){if(!n)return[];try{let a=JSON.parse(n);return Array.isArray(a)?a:[]}catch{return[]}}function r(n,a){let t=x(n).filter(e=>typeof e?.id==`string`).map(e=>[v[e.id]??e.id,a(e)]).filter(e=>e[1]!==null);return Object.fromEntries(t)}function S(){let n=localStorage.getItem(g);if(n!==null)return r(n,e=>typeof e?.isMarked==`boolean`?e.isMarked:null);let a=localStorage.getItem(y);if(a!==null)return r(a,e=>typeof e?.isRead==`boolean`?e.isRead:null);let t=localStorage.getItem(w);return t?r(t,e=>typeof e?.forLater==`boolean`?e.forLater:null):{}}var C=V({providedIn:`root`},Q(k),$(n=>({onInit(){let a=S();H(n,{questionData:b.map(t=>z(q({},t),{isMarked:a[t.id]===!0}))}),_u(()=>{localStorage.setItem(g,JSON.stringify(n.questionData().map(({id:t,isMarked:e})=>({id:t,isMarked:e})).filter(t=>t.isMarked)))})}})),J(n=>({toggleMarked(a){H(n,t=>({questionData:t.questionData.map(e=>e.id===a?z(q({},e),{isMarked:!e.isMarked}):e)}))},replaceMarkedFlags(a){let t=new Set(a);H(n,e=>({questionData:e.questionData.map(l=>z(q({},l),{isMarked:t.has(l.id)}))}))}})));export{C as t};
