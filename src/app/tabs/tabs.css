@@ -1,5 +1,11 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
 .tabs-scroll {
   display: flex;
+  width: 100%;
   padding-inline: 8px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -12,7 +18,7 @@
 .tab-link {
   box-sizing: border-box;
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
   min-width: 90px;
