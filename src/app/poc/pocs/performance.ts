@@ -4,73 +4,138 @@ export const PERFORMANCE_POCS: Poc[] = [
   {
     id: 'perf-large-dex-table',
     category: 'performance',
-    title: 'A 500+ row Pokédex table that stays smooth',
-    summary: 'Change detection, track keys and paging, applied to one real table.',
+    title: 'Why does typing a note lag my Pokédex?',
+    summary:
+      'Investigate a laggy 1000-row table, then fix it with OnPush, pure pipes, tracking and pagination.',
     durationMinutes: 90,
     prompt:
-      'Render a sortable, filterable table of every Pokémon the PokéAPI knows about. Measure it before and after, and be able to name the cost of every change you made.',
+      'Your page has a filterable Pokédex table and a note box. Typing a note is painfully slow, even though the note has nothing to do with the table. Both the parent and table components already exist. Find out why and fix it.',
     endpoints: [
-      { path: '/pokemon?limit=1000&offset=0', note: 'The full list to render' },
-      { path: '/pokemon/{id}', note: 'Per-row detail, if you join it in' },
+      {
+        path: '/pokemon?limit=1000',
+        note: 'Optional real source for the rows instead of generated names',
+      },
     ],
     steps: [
       {
-        title: 'Measure before you touch anything',
-        task: 'Record the time from request start to painted rows with performance.mark/measure around the fetch and the render, and count DOM nodes. Write the number down. Any optimisation you cannot measure is a guess.',
+        title: 'Feel the problem',
+        task: 'Create the two components from the starter and run the app. Type in the note box. Notice how an unrelated input makes the entire table slow.',
+        learn: 'What triggers change detection, and what gets checked',
+      },
+      {
+        title: 'Measure it',
+        task: 'Record one keystroke in the note box with the Angular DevTools profiler and write down the time. This is your before number.',
         learn: 'How do you profile an Angular app and find out what is actually slow',
       },
       {
-        title: 'Find out how often change detection runs',
-        task: 'Enable the Angular DevTools profiler and watch a single keystroke in the filter box. Count the ticks and how many of them re-render the whole table. Explain why the default strategy checks every component in the tree on every event.',
+        title: 'Try OnPush on the parent',
+        task: 'Change PokedexPage from Eager to OnPush and type again. It still lags. Explain why: the note input event happens inside the parent, so Angular checks the parent and its Eager child.',
+        learn: 'What OnPush can and cannot skip',
+      },
+      {
+        title: 'Fix the table component',
+        task: 'Change PokemonTableComponent from Eager to OnPush. Type in the note box and profile again. Explain why Angular now skips the table when its rows input has not changed.',
         learn: 'How does change detection affect Angular performance',
       },
       {
-        title: 'OnPush plus a stable track key',
-        task: 'Switch the table to OnPush and make the row data immutable (a new array reference on every change), then give the @for a track expression of the pokemon id rather than $index. Show that re-sorting no longer recreates every row. Note the trap: tracking by $index with mutable data means rows are reused with the wrong identity.',
-        learn: 'The ways to reduce the cost of change detection',
+        title: 'Find what OnPush does not fix',
+        task: 'Type in the filter box. The table is now checked because its rows input changes. Observe how filtering and clearing the filter still take time.',
+        learn: 'The limits of OnPush',
       },
       {
-        title: 'Keep the template cheap',
-        task: 'Remove the arrow functions from the template ({{ totalWeight() }}) that Angular cannot memoise, replace a method call in the template with a computed, and confirm the pure pipe cache is doing its job by logging inside the pipe. Then do the opposite with impure: true and watch the counter explode.',
+        title: 'Make the row work cheaper',
+        task: 'Move slow() into a pure pipe and filter again. Compare the execution cost with pure: false. Understand when Angular re-executes pure and impure pipes.',
         learn: 'Pure vs impure work in a template',
       },
       {
-        title: 'Render less instead of rendering faster',
-        task: 'Paginate or window the rows, and defer the off-screen chart or detail panel. Measure again and report the new numbers next to the old ones. Explain why pagination usually beats micro-optimising the row template.',
+        title: 'Compare track keys',
+        task: 'Change track name to track $index and profile the same filter both ways. Explain how Angular reuses DOM elements and how pipe results are recalculated.',
+        learn: 'The ways to reduce the cost of change detection',
+      },
+      {
+        title: 'Render less',
+        task: 'Show 50 rows per page. Measure first load and filtering again, then decide which fix gave the biggest gain.',
         learn: 'Usual causes of a slow app, and how to prioritise which to fix',
       },
       {
-        title: 'Prove the fix in the numbers',
-        task: 'Re-measure with the same tooling and the same data. Write the summary a stakeholder would read: before, after, what you changed, what you decided not to change.',
-        learn: 'Prioritising performance work',
+        title: 'Fix the table component',
+        task: 'Change PokemonTableComponent from Eager to OnPush. Type in the note box and profile again. Compare the results with the Eager version. With Eager, typing in the parent triggers change detection in the table too, so slow() executes again for all 1000 rows even though the Pokémon names have not changed. With OnPush, Angular still checks the parent because the input event occurred there, but skips the table because its rows input reference has not changed. As a result, the table template is not evaluated and slow() is not executed for those 1000 rows. Explain why the table is skipped and how OnPush reduces unnecessary work. Also test the filter input: changing the query recalculates filtered(), produces a new array reference, and causes the OnPush table to be checked because its rows input has changed.',
+        learn:
+          'How OnPush change detection skips unchanged component subtrees and reduces unnecessary template evaluations.',
       },
     ],
     stretch: [
-      'Add a virtual scroll viewport so only the visible rows exist in the DOM.',
-      'Use @defer (on viewport) for a row detail panel and on interaction for the export button.',
-      'Throttle the sort handler so dragging a column does not thrash the store.',
-      'Compare zoneless change detection against zone.js for the same interaction.',
+      'Replace paging with a virtual scroll viewport.',
+      'Load the names from the PokéAPI instead of generating them.',
+      'Add sorting and check which of your fixes still help.',
     ],
-    starter: `<table mat-table [dataSource]="rows()" class="mat-elevation-z1">
-  <ng-container matColumnDef="id">
-    <th mat-header-cell *matHeaderCellDef>#idHeader (click)="sort('id')">#</th>
-    <td mat-cell *matCellDef="let row">{{ row.id }}</td>
-  </ng-container>
+    starter: `import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  signal,
+} from '@angular/core';
 
-  <tr mat-header-row *matHeaderRowDef="columns"></tr>
-  <tr mat-row *matRowDef="let row; columns: columns; trackBy: trackById"></tr>
-</table>
+@Component({
+  selector: 'app-pokemon-table',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: \`
+    <table>
+      @for (name of rows(); track name) {
+        <tr>
+          <td>{{ slow(name) }}</td>
+        </tr>
+      }
+    </table>
+  \`,
+})
+export class PokemonTableComponent {
+  rows = input.required<string[]>();
 
-// cheaper: precompute outside the template, and keep the row identity stable
-readonly sorted = computed(() => {
-  const direction = this.sortDirection();
-  return [...this.rows()].sort((a, b) =>
-    direction === 'asc' ? a.id - b.id : b.id - a.id,
+  slow(name: string) {
+    const end = performance.now() + 0.2;
+
+    while (performance.now() < end) {}
+
+    return name;
+  }
+}
+
+@Component({
+  selector: 'app-pokedex-page',
+  imports: [PokemonTableComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: \`
+    <textarea
+      placeholder="Type a note"
+      (input)="onType()"
+    ></textarea>
+
+    <input
+      placeholder="Filter"
+      (input)="query.set($any($event.target).value)"
+    />
+
+    <app-pokemon-table [rows]="filtered()" />
+  \`,
+})
+export class PokedexPage {
+  readonly names = Array.from(
+    { length: 1000 },
+    (_, i) => 'Pokemon ' + (i + 1)
   );
-});
 
-// do NOT do this in a template: a new function identity every CD cycle
-// {{ totalWeight(rows()) }}`,
+  readonly query = signal('');
+
+  readonly filtered = computed(() =>
+    this.names.filter(n =>
+      n.toLowerCase().includes(this.query().toLowerCase())
+    )
+  );
+
+  onType() {}
+}`,
     covers: [
       'performance-23',
       'performance-9',
@@ -88,91 +153,162 @@ readonly sorted = computed(() => {
     title: 'Prove where the time goes before you optimise',
     summary: 'Measure a slow page, find the cause, fix it and compare the numbers.',
     durationMinutes: 45,
-    prompt: `"The Pokémon list is slow." Find out why, using numbers.
-Create a ListComponent at the route /list with a text input, a "Load" button and a list of names.
-"Load" calls GET https://pokeapi.co/api/v2/pokemon?limit=200. Each item then goes through slowWork(),
-which blocks for 2ms on purpose. This is the problem you will find and fix. Use Chrome.`,
+    prompt: `Scenario: "The Pokémon list is slow." Find out why using numbers, not guesses.
+
+What you get:
+- A ready-made ListComponent (see the starter) with a text input, a "Load" button and a list of names.
+- "Load" fetches 200 Pokémon, then runs every name through slowWork() inside load().
+- slowWork() stands in for expensive per-item work (parsing, formatting). It blocks the page for 2ms per item on purpose, so 200 items = about 400ms.
+
+Your job: prove that slowWork() is the problem, then fix it without removing it.
+
+Setup:
+- Use Chrome (the long task API and DevTools panels used here are Chromium features).
+- Add provideHttpClient() to your app config.
+- Add the route { path: 'list', component: ListComponent } and open /list.`,
     endpoints: [{ path: '/pokemon?limit=200', note: 'The request you will time' }],
     steps: [
       {
-        title: 'Set up',
-        task: 'Build ListComponent from the starter code. Click "Load" and try typing in the input at once. Notice that it freezes briefly.',
+        title: 'Reproduce the problem',
+        task: `1. Paste the starter as list.component.ts and open /list.
+2. Click Load and, straight away, type "pikachu" in the input.
+Expected: the page freezes for about half a second, and your letters only appear after it finishes.
+Write down what you felt: this is what the numbers must now explain.`,
         learn: 'Reproduce the problem before measuring it',
       },
       {
-        title: 'Measure each phase',
-        task: 'Click "Load" and read the console. Write down the fetch, process and render times. Expected: process is about 400ms. Fetch depends on your network.',
+        title: 'Measure each phase with marks',
+        task: `The starter already wraps three phases with performance.mark() and performance.measure(): fetch (the HTTP call), process (the slowWork() loop) and render (setting the signal until the DOM is updated).
+1. Open the Console and click Load.
+2. Read the console.table that is printed.
+Expected: process is about 400ms. Fetch depends on your network. Render is small.
+Question to answer in writing: which phase is the biggest, and is it the one you would have guessed?`,
         learn: 'performance.mark and performance.measure',
       },
       {
-        title: 'Confirm it in DevTools',
-        task: 'Open DevTools > Performance, record, click "Load", type in the input, then stop. Find the measures in the Timings track and the long task in the Main track. Expand it until you see slowWork.',
+        title: 'Confirm it in the DevTools Performance panel',
+        task: `1. Open DevTools > Performance and press Record.
+2. Click Load, type a few letters in the input while it freezes, then wait for the list and press Stop.
+3. In the Timings track, find your fetch, process and render measures.
+4. In the Main track, find the long bar with a red corner (a long task).
+5. Click it, open the Bottom-Up tab and sort by Self Time.
+Expected: slowWork is at the top. If you cannot find it, zoom in on the long task.`,
         learn: 'How do you profile an Angular app',
       },
       {
         title: 'Detect long tasks in code',
-        task: 'Add the PerformanceObserver from the starter to the constructor. Click "Load". Expected: a long task of about 400ms. Any task over 50ms counts as long.',
+        task: `1. Paste the PerformanceObserver from the starter into the constructor.
+2. Reload, click Load and watch the console.
+Expected: one warning, "long task" with a duration of about 400ms.
+A long task is any task over 50ms. While it runs, the browser cannot respond to typing or clicks.`,
         learn: 'What is a long task',
       },
       {
-        title: 'Fix it and compare',
-        task: 'Process the items in chunks of 10 and await a setTimeout of 0 between chunks. Record again. Expected: the 400ms task is gone and typing stays smooth, but total process time is the same or slightly higher.',
+        title: 'Fix it by splitting the work',
+        task: `Keep slowWork(), but stop running all 200 items in one go.
+1. Write processInChunks() (skeleton in the starter): handle 10 items, then await a setTimeout of 0 so the browser can handle input and paint, then do the next 10.
+2. In load(), make the subscribe callback async and replace the .map(...) over slowWork with: await this.processInChunks(...).
+3. Click Load and type at the same time again.
+Expected: typing stays smooth, and the long task warning is gone (each chunk is about 20ms, under 50ms).
+Check the console.table: total process time is about the same, or slightly higher. The page is more responsive, but not faster. Say both out loud.`,
         learn: 'Responsiveness vs total time',
       },
       {
-        title: 'Compare three kinds of load',
-        task: 'Time until the list appears, for: (1) initial load: tick "Disable cache", reload /list, click "Load"; (2) reload: untick it and repeat; (3) route transition: add a /home page and navigate to /list without reloading. For 1 and 2, note how long the page took from the "navigation" performance entry. Run each 5 times and keep the median.',
+        title: 'Compare initial load, reload and route transition',
+        task: `These three have different numbers, so measure each separately.
+1. Add ngOnInit() { this.load(); } so the list loads without a click.
+2. The starter logs "ms since page start" when the list is shown, and measures "route-to-list" from when the component is created.
+3. Initial load: DevTools > Network > tick "Disable cache", reload /list. Note "ms since page start".
+4. Reload: untick "Disable cache", reload again. Note it.
+5. Route transition: add a /home page with a link to /list, open /home, click the link. Note "route-to-list" (the app is already running).
+Run each 5 times and write down the median. Expected: reload is faster than initial load, and the route transition is the fastest.`,
         learn: 'Initial load vs reload vs route transition',
       },
     ],
     stretch: [
+      'Change the chunk size from 10 to 30. Each chunk is now about 60ms, so the long task warnings return. Find the largest chunk size that stays under 50ms.',
+      'Move slowWork() into a Web Worker and compare it with chunking.',
       'Send the measures with navigator.sendBeacon, including a build id.',
-      'Move slowWork to a Web Worker and compare with chunking.',
       'Profile change detection with Angular DevTools.',
     ],
-    starter: `// template:
-// <input /> <button (click)="load()">Load</button>
-// @for (name of rows(); track name) { <div>{{ name }}</div> }
+    starter: `import { afterNextRender, Component, inject, Injector, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 
-private readonly http = inject(HttpClient);
-private readonly injector = inject(Injector);
-readonly rows = signal<string[]>([]);
+@Component({
+  selector: 'app-list',
+  template: \`
+    <input placeholder="Type here while loading" />
+    <button (click)="load()">Load</button>
+    @for (name of rows(); track name) {
+      <div>{{ name }}</div>
+    }
+  \`,
+})
+export class ListComponent {
+  private readonly http = inject(HttpClient);
+  private readonly injector = inject(Injector);
+  readonly rows = signal<string[]>([]);
 
-load() {
-  performance.clearMarks();
-  performance.clearMeasures();
-  performance.mark('fetch-start');
+  constructor() {
+    performance.mark('list-created');
 
-  this.http
-    .get<{ results: { name: string }[] }>('https://pokeapi.co/api/v2/pokemon?limit=200')
-    .subscribe((list) => {
-      performance.measure('fetch', 'fetch-start');
+    // STEP 4: paste the PerformanceObserver here
+    // new PerformanceObserver((list) => {
+    //   list.getEntries().forEach((e) => console.warn('long task', e.duration));
+    // }).observe({ type: 'longtask' });
+  }
 
-      performance.mark('process-start');
-      const names = list.results.map((p) => this.slowWork(p.name));
-      performance.measure('process', 'process-start');
+  load() {
+    ['fetch-start', 'process-start', 'render-start'].forEach((m) => performance.clearMarks(m));
+    ['fetch', 'process', 'render'].forEach((m) => performance.clearMeasures(m));
+    performance.mark('fetch-start');
 
-      performance.mark('render-start');
-      this.rows.set(names);
-      afterNextRender(() => {
-        performance.measure('render', 'render-start');
-        console.table(
-          performance.getEntriesByType('measure').map((m) => ({ name: m.name, ms: m.duration })),
+    this.http
+      .get<{ results: { name: string }[] }>('https://pokeapi.co/api/v2/pokemon?limit=200')
+      .subscribe((list) => {
+        performance.measure('fetch', 'fetch-start');
+
+        performance.mark('process-start');
+        // slowWork() runs once per Pokémon, all in one go. This is the problem.
+        const names = list.results.map((p) => this.slowWork(p.name));
+        performance.measure('process', 'process-start');
+
+        performance.mark('render-start');
+        this.rows.set(names);
+        afterNextRender(
+          () => {
+            performance.measure('render', 'render-start');
+            performance.measure('route-to-list', 'list-created');
+            console.log('ms since page start:', Math.round(performance.now()));
+            console.table(
+              performance.getEntriesByType('measure').map((m) => ({
+                name: m.name,
+                ms: Math.round(m.duration),
+              })),
+            );
+          },
+          { injector: this.injector },
         );
-      }, { injector: this.injector });
-    });
-}
+      });
+  }
 
-private slowWork(name: string): string {
-  const end = performance.now() + 2;
-  while (performance.now() < end) {}
-  return name.toUpperCase();
-}
+  // Simulates expensive per-item work: blocks the page for 2ms.
+  private slowWork(name: string): string {
+    const end = performance.now() + 2;
+    while (performance.now() < end) {}
+    return name.toUpperCase();
+  }
 
-// for step 4, in the constructor:
-new PerformanceObserver((list) => {
-  list.getEntries().forEach((e) => console.warn('long task', e.duration));
-}).observe({ type: 'longtask' });`,
+  // STEP 5: write this. Process "size" names, then yield, then the next "size".
+  // private async processInChunks(names: string[], size = 10): Promise<string[]> {
+  //   const result: string[] = [];
+  //   for (let i = 0; i < names.length; i += size) {
+  //     // TODO: call slowWork() for names.slice(i, i + size) and push into result
+  //     // TODO: await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  //   }
+  //   return result;
+  // }
+}`,
     covers: [
       'performance-8',
       'performance-13',

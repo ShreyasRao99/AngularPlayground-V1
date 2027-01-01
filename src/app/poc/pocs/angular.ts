@@ -345,60 +345,83 @@ export class Paginator {
     ],
   },
   {
-    id: 'angular-star-rating',
+    id: 'angular-custom-input',
     category: 'angular',
-    title: 'Star rating that works with a FormControl',
-    summary: 'Build a 5-star rating and connect it with ControlValueAccessor.',
+    title: 'Custom input that works inside a parent form',
+    summary: 'Connect a child input component to a parent form with ControlValueAccessor.',
     durationMinutes: 30,
-    prompt: `Create StarRatingComponent with 5 star buttons. In a parent component, create
-rating = new FormControl(0), bind it with <app-star-rating [formControl]="rating" />
-and show {{ rating.value }} below it.`,
+    prompt: `Create NameInputComponent containing a single text input. In a parent component,
+create form = new FormGroup({ name: new FormControl('') }), use
+<app-name-input formControlName="name" /> inside <form [formGroup]="form">,
+and show {{ form.value.name }} below it.`,
     endpoints: [
       {
         path: '/pokemon/{name}',
-        note: 'Optional data source if you want to rate a real Pokémon',
+        note: 'Optional data source if you want to bind a real Pokémon name',
       },
     ],
     steps: [
       {
-        title: 'Show and click the stars',
-        task: 'Keep the selected number in a value signal. Clicking the 3rd star fills stars 1 to 3.',
-        learn: 'Signals and event binding',
+        title: 'Build the child and register it',
+        task: 'Add a plain value property and bind it to the input with [value]. Implement ControlValueAccessor (the methods can be empty for now) and provide NG_VALUE_ACCESSOR with forwardRef. Import ReactiveFormsModule in the parent. Expected: the form renders with no "No value accessor" error.',
+        learn: 'NG_VALUE_ACCESSOR tells Angular that this component can act as a form control',
       },
       {
-        title: 'Hover preview',
-        task: 'Add a hovered signal and display = computed(() => hovered() ?? value()). Hovering previews the stars, and moving away restores the selected rating.',
-        learn: 'computed() for derived state',
+        title: 'Parent to child: writeValue',
+        task: 'In writeValue, assign the incoming value to this.value, using an empty string for null. Add a parent button that calls form.controls.name.setValue("Asha"). Expected: the child input shows Asha.',
+        learn:
+          'Angular calls writeValue for the initial value and for setValue, patchValue and reset',
       },
       {
-        title: 'Connect the FormControl',
-        task: 'Implement writeValue, registerOnChange and registerOnTouched, and provide NG_VALUE_ACCESSOR. Expected: clicking updates rating.value, hovering does not, and rating.setValue(4) fills 4 stars.',
-        learn: 'ControlValueAccessor',
+        title: 'Child to parent: registerOnChange',
+        task: 'Angular passes you a function in registerOnChange. Save it as this.onChange. On every input event, update this.value and call this.onChange(newValue). Expected: form.value.name updates as you type.',
+        learn: 'Calling the saved function is how the child value reaches the parent form',
       },
       {
-        title: 'Disable it',
-        task: 'Add a button that calls rating.disable(). Implement setDisabledState so the stars cannot be clicked.',
-        learn: 'How a form disables a custom control',
+        title: 'Touched state: registerOnTouched',
+        task: 'Save the function as this.onTouched and call it when the input loses focus. Show form.controls.name.touched in the parent. Expected: false at first, true after you focus and leave the input.',
+        learn: 'Forms use touched to decide when to show validation errors',
+      },
+      {
+        title: 'Disabled state: setDisabledState',
+        task: 'Add a parent button that toggles form.controls.name.disable() and enable(). Store isDisabled in the child and bind it with [disabled].',
+        learn: 'The parent form controls whether the child can be edited',
       },
     ],
-    stretch: ['Make the number of stars configurable with input(5).'],
+    stretch: [
+      'Add Validators.required in the parent and show an error once the control is touched.',
+    ],
     starter: `@Component({
-  selector: 'app-star-rating',
+  selector: 'app-name-input',
   template: \`
-    @for (star of stars; track star) {
-      <button type="button">{{ star <= display() ? '★' : '☆' }}</button>
-    }
+    <input
+      #box
+      type="text"
+      [value]="value"
+      [disabled]="disabled"
+      (input)="handleInput(box.value)"
+      (blur)="handleBlur()"
+    />
   \`,
   // TODO: provide NG_VALUE_ACCESSOR
 })
-export class StarRatingComponent implements ControlValueAccessor {
-  readonly stars = [1, 2, 3, 4, 5];
-  readonly value = signal(0);
-  readonly hovered = signal<number | null>(null);
-  readonly display = computed(() => this.hovered() ?? this.value());
+export class NameInputComponent implements ControlValueAccessor {
+  value = '';
+  disabled = false;
 
-  writeValue(value: number | null): void {}
-  registerOnChange(fn: (value: number) => void): void {}
+  private onChange: (value: string) => void = () => {};
+  private onTouched: () => void = () => {};
+
+  handleInput(value: string): void {
+    // TODO: store the value and tell the form
+  }
+
+  handleBlur(): void {
+    // TODO: mark as touched
+  }
+
+  writeValue(value: string | null): void {}
+  registerOnChange(fn: (value: string) => void): void {}
   registerOnTouched(fn: () => void): void {}
   setDisabledState(isDisabled: boolean): void {}
 }`,
@@ -1005,5 +1028,83 @@ export class BrowsePage {
       'angular-43',
       'angular-47',
     ],
+  },
+  {
+    id: 'angular-collapsible-json-viewer',
+    category: 'angular',
+    title: 'Collapsible JSON viewer with a recursive component',
+    summary:
+      'Render arbitrary nested PokéAPI JSON as an expandable tree using a component that renders itself.',
+    durationMinutes: 45,
+    prompt:
+      'Fetch one Pokémon from /pokemon/{name} and render the entire response as a collapsible JSON tree. Build one JsonNodeComponent that renders a single key/value pair and recurses for nested objects and arrays - no third-party JSON viewer library, and no flat pre-formatted <pre> dump. The complete solution is in angular-78.',
+    endpoints: [{ path: '/pokemon/{name}', note: 'Deeply nested JSON to render as a tree' }],
+    steps: [
+      {
+        title: 'Separate leaves from branches',
+        task: `Give JsonNodeComponent key = input.required<string>() and value = input.required<unknown>(). Write a type guard isBranch(value): value is object | unknown[] that returns false for null (remember typeof null === 'object'), and render primitives and null as a leaf with a formatted label.`,
+        learn: 'Components, inputs and recursive base cases',
+      },
+      {
+        title: 'Recurse with the component’s own selector',
+        task: `In the branch template, use @for over Object.entries(value()) for objects and value.entries() for arrays, and render <app-json-node [key]="entry.key" [value]="entry.value" /> for each child. A standalone component already has itself in scope, so no self-import or forwardRef is needed. Verify recursion terminates on a real Pokémon response.`,
+        learn: 'Recursion in an Angular component',
+      },
+      {
+        title: 'Collapse state per node',
+        task: `Add expanded = signal(false) on the node and a <button type="button" [attr.aria-expanded]="expanded()"> that calls expanded.update(v => !v). Show the item count next to each collapsed branch (e.g. "stats [6]") and render children only when expanded() is true.`,
+        learn: 'Signals for local component state',
+      },
+      {
+        title: 'Keep it stable and safe',
+        task: `Use ChangeDetectionStrategy.OnPush, track entry.key (not $index) in @for so collapsing one branch does not reset sibling nodes, and pass depth down with a maxDepth guard. Explain how a WeakSet of seen ancestors would protect against cyclic input.`,
+        learn: 'OnPush, stable track keys and recursion guards',
+      },
+      {
+        title: 'Connect it to the API',
+        task: `In the parent, fetch /pokemon/{name} with HttpClient, show loading and error states, and pass the resolved object into <app-json-node key="pokemon" [value]="data()" />. Expand a nested branch such as stats and confirm only that branch's signal changed.`,
+        learn: 'Wiring a recursive component to async data',
+      },
+    ],
+    stretch: [
+      'Start with the first two levels expanded using an initialExpanded input.',
+      'Add a "Copy path" action that builds a dotted key path from root to the node.',
+      'Add a filter box that highlights matching keys while keeping their ancestor branches open.',
+    ],
+    starter: `@Component({
+  selector: 'app-json-node',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: \`
+    @if (isBranch(value())) {
+      <button type="button" [attr.aria-expanded]="expanded()" (click)="expanded.update(v => !v)">
+        {{ expanded() ? '▾' : '▸' }} {{ key() }}
+      </button>
+      @if (expanded()) {
+        @for (entry of entries(); track entry.key) {
+          <!-- TODO: render <app-json-node> recursively with depth() + 1 -->
+        }
+      }
+    } @else {
+      <span>{{ key() }}: {{ value() }}</span>
+    }
+  \`,
+})
+export class JsonNodeComponent {
+  readonly key = input.required<string>();
+  readonly value = input.required<unknown>();
+  readonly depth = input(0);
+  readonly expanded = signal(false);
+
+  readonly isBranch = (value: unknown): value is Record<string, unknown> | unknown[] =>
+    value !== null && typeof value === 'object';
+
+  readonly entries = computed(() => {
+    const value = this.value();
+    if (Array.isArray(value)) return value.map((item, i) => ({ key: String(i), value: item }));
+    if (this.isBranch(value)) return Object.entries(value).map(([key, item]) => ({ key, value: item }));
+    return [];
+  });
+}`,
+    covers: ['angular-78', 'js-28', 'angular-1', 'angular-2'],
   },
 ];

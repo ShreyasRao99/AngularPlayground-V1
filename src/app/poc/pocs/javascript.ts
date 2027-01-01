@@ -78,7 +78,7 @@ export function createPokemonFetcher(http: HttpClient) {
 
 // Inject HttpClient in an Angular service and create the fetcher there.
 // Do not return the Map itself.`,
-    covers: ['js-3', 'js-1', 'js-2', 'js-15', 'js-27', 'js-37'],
+    covers: ['js-3', 'js-1', 'js-2', 'js-15', 'js-27', 'js-37', 'js-29', 'js-46'],
   },
   {
     id: 'js-modules-lazy',
@@ -362,6 +362,80 @@ function myBind(fn, context, ...presetArgs) {
 // 2. Test invalid inputs.
 // 3. Test callbacks that throw errors.
 // 4. Compare results with native methods.`,
-    covers: ['js-26', 'js-9', 'js-14', 'js-28', 'js-30', 'js-41'],
+    covers: ['js-26', 'js-9', 'js-14', 'js-28', 'js-30', 'js-41', 'js-45', 'js-47', 'js-48'],
+  },
+  {
+    id: 'js-counter-debounce-throttle',
+    category: 'javascript',
+    title: 'Plain-JS counter button, then debounce and throttle it',
+    summary:
+      'Build a tiny counter with no framework, then tame rapid clicks with hand-written debounce and throttle.',
+    durationMinutes: 30,
+    prompt:
+      'In a scratch index.html + script.js (or a small Angular component that only uses native DOM APIs), build a counter with increment, decrement and reset buttons, a minimum of 0 and a maximum of 10. Then write plain-JavaScript debounce() and throttle() helpers yourself (no RxJS, no lodash) and use each on a separate control to feel the difference.',
+    endpoints: [
+      {
+        path: '/pokemon?limit=1',
+        note: 'Optional: show the fetched Pokémon name next to the count',
+      },
+    ],
+    steps: [
+      {
+        title: 'One source of truth',
+        task: `Keep count in a single variable and write one render() function that sets the output text and disables the minus button at 0 and the plus button at 10. Every handler goes through setCount(next), which clamps to [min, max]. Do not update the label directly inside a click handler. Check the full answer in js-44 if you get stuck.`,
+        learn: 'Building a counter with plain JavaScript',
+      },
+      {
+        title: 'Hide the state in a closure',
+        task: `Wrap the counter in createCounter({ min, max }) so count is private and only { value, destroy } is returned. Register listeners with addEventListener and remove those exact references in destroy(). Confirm that nothing outside the factory can assign to count.`,
+        learn: 'Closures for private state and cleanup',
+      },
+      {
+        title: 'Debounce a rapid action',
+        task: `Write debounce(fn, wait) with a timer held in a closure and cancel()/flush() methods. Attach it to a "Sync to server" button or to a text input that filters Pokémon names from the optional endpoint. Click or type quickly: expect exactly one call, wait ms after the last event. Verify the timer is cleared on teardown.`,
+        learn: 'Debouncing in plain JavaScript',
+      },
+      {
+        title: 'Throttle a continuous action',
+        task: `Write throttle(fn, wait) that runs at most once per wait ms and optionally schedules a trailing call. Attach it to repeated + clicks or a mousemove readout of the pointer position. Compare the log with the debounced control during the same burst of events: throttle emits during the burst, debounce only after it stops.`,
+        learn: 'Throttling in plain JavaScript, and how it differs from debounce',
+      },
+      {
+        title: 'Validate the optional API payload',
+        task: `If you fetch Pokémon data to display beside the count, guard the response with Array.isArray(data.results) before looping, and log typeof data.results to see why typeof alone cannot distinguish an array from an object. Handle null and a failed request without breaking the counter.`,
+        learn: 'Array.isArray vs typeof',
+      },
+    ],
+    stretch: [
+      'Add a leading option to debounce so the first click responds immediately.',
+      'Persist the count to localStorage and restore it on reload.',
+      'Replace both helpers with RxJS debounceTime and throttleTime and compare the code.',
+    ],
+    starter: `// index.html: <button id="dec">-</button> <output id="value">0</output>
+//             <button id="inc">+</button> <button id="reset">Reset</button>
+
+function createCounter({ min = 0, max = 10 } = {}) {
+  let count = 0;
+  const output = document.querySelector('#value');
+  const inc = document.querySelector('#inc');
+  const dec = document.querySelector('#dec');
+
+  function render() {
+    output.textContent = String(count);
+    dec.disabled = count <= min;
+    inc.disabled = count >= max;
+  }
+
+  function setCount(next) {
+    // TODO: clamp to [min, max], then render()
+  }
+
+  // TODO: addEventListener for inc / dec / reset, and return destroy()
+
+  render();
+}
+
+// TODO: write debounce(fn, wait) and throttle(fn, wait) with cancel()`,
+    covers: ['js-44', 'js-42', 'js-43', 'js-3', 'js-48'],
   },
 ];

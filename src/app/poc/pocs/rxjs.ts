@@ -82,71 +82,144 @@ readonly results$ = this.term.valueChanges.pipe(
   {
     id: 'rxjs-subjects',
     category: 'rxjs',
-    title: 'Four Subjects, one script',
+    title: 'Four Subjects in a service, early vs late subscribers',
     summary:
-      'Subject vs BehaviorSubject vs ReplaySubject vs AsyncSubject, compared in the console.',
+      'Build a service with Subject, BehaviorSubject, ReplaySubject and AsyncSubject, and compare what early and late subscribers receive.',
     durationMinutes: 30,
-    prompt: `Learn what a subscriber receives from each Subject type, depending on WHEN it subscribes.
-Copy the starter function test() into any component or TypeScript playground. It creates three subscribers:
-- Subscriber A subscribes first, before any value is sent.
-- Subscriber B subscribes late, after 1, 2 and 3 have been sent.
-- Subscriber C subscribes after the Subject has completed.
-The function sends the numbers 1, 2, 3, 4 using next(). In each step, pass a different Subject to test(), guess what A, B and C will print, then check the console.`,
+    prompt: `Goal: see what an early subscriber and a late subscriber receive from each type of Subject.
+
+The starter gives you a component with six buttons. You write the service and one method called listen().
+
+What the buttons send:
+- Notify sends "n1", then "n2", "n3"... (the component keeps a counter)
+- Login sends "Ash"
+- Log activity sends "a1", then "a2", "a3"...
+- Load config sends nothing from the component; you write what it sends inside the service
+- Subscribe late calls listen('LATE')
+
+When the component is created, it calls listen('EARLY'). listen() subscribes to the four streams in the service and logs "<label> <stream> <value>", for example "EARLY notifications n1".
+
+Reload the page before every test, so old values do not carry over.`,
     endpoints: [
       {
         path: '/pokemon/{name}',
-        note: 'Optional real Observable source; the Subject experiment needs no API calls',
+        note: 'Optional real async source to compare with the four Subjects',
       },
     ],
     steps: [
       {
-        title: 'Subject',
-        task: 'Call test(new Subject<number>()). Expected: subscriber A prints 1,2,3,4. Subscriber B prints only 4. Subscriber C prints only "done".',
-        learn: 'A Subject keeps no past values',
+        title: 'Subject: notifications',
+        task: `Build:
+In EventsService, add a private notifications = new Subject<string>().
+In notify(message), call notifications.next(message).
+In listen(), subscribe to notifications and log the label, "notifications" and the value.
+
+Test:
+1. Reload. Click Notify twice. The console shows "EARLY notifications n1" and "EARLY notifications n2".
+2. Click Subscribe late. Nothing is logged, because a Subject does not remember old values.
+3. Click Notify again. You see "EARLY notifications n3" and "LATE notifications n3".`,
+        learn: 'A Subject only sends values to current subscribers',
       },
       {
-        title: 'BehaviorSubject',
-        task: 'Call test(new BehaviorSubject<number>(0)), where 0 is the initial value. Expected: A prints 0,1,2,3,4. B prints 3,4. C prints only "done".',
+        title: 'BehaviorSubject: current user',
+        task: `Build:
+Add a private user = new BehaviorSubject<string>('Guest').
+In login(name), call user.next(name).
+In listen(), subscribe to user and log it in the same way.
+
+Test:
+1. Reload. "EARLY user Guest" appears straight away, without a click.
+2. Click Login. You see "EARLY user Ash".
+3. Click Subscribe late. You see "LATE user Ash" immediately. It never saw "Guest", only the current value.`,
         learn: 'A BehaviorSubject gives new subscribers the current value',
       },
       {
-        title: 'ReplaySubject',
-        task: 'Call test(new ReplaySubject<number>(2)), where 2 is how many past values to keep. Expected: A prints 1,2,3,4. B prints 2,3,4. C prints 3,4, then "done".',
-        learn: 'A ReplaySubject replays the last N values, even after completion',
+        title: 'ReplaySubject: recent activity',
+        task: `Build:
+Add a private activity = new ReplaySubject<string>(3).
+In logActivity(text), call activity.next(text).
+In listen(), subscribe to activity and log it.
+
+Test:
+1. Reload. Click Log activity 5 times. EARLY logs a1 to a5.
+2. Click Subscribe late. LATE logs a3, a4 and a5 at once, the last 3 values.
+3. Change 3 to 1, reload and repeat. LATE now logs only a5.`,
+        learn: 'A ReplaySubject replays the last N values',
       },
       {
-        title: 'AsyncSubject',
-        task: 'Call test(new AsyncSubject<number>()). Expected: A, B and C each print only 4, then "done". Now remove the subject.complete() line and run again: nothing is printed.',
-        learn: 'An AsyncSubject sends only the last value, and only on completion',
+        title: 'AsyncSubject: config',
+        task: `Build:
+Add a private config = new AsyncSubject<{ theme: string }>().
+In loadConfig(), call config.next({ theme: 'light' }), then config.next({ theme: 'dark' }), then config.complete().
+In listen(), subscribe to config and log it.
+
+Test:
+1. Reload. Click Subscribe late, then Load config. EARLY and LATE both log { theme: 'dark' }. "light" is never logged, because only the last value is sent, and only on complete().
+2. Reload. Click Load config, then Subscribe late. LATE still logs { theme: 'dark' }.`,
+        learn: 'An AsyncSubject sends only the last value, after complete()',
       },
       {
-        title: 'Pick the right one',
-        task: 'Which Subject would you use for: (1) a save button click, (2) the logged-in user, (3) the last 5 chat messages, (4) a config that is loaded once? Write one line of reasoning for each.',
-        learn: 'Common use case for each Subject',
+        title: 'Forget complete()',
+        task: `Build:
+Delete the config.complete() line from loadConfig().
+
+Test:
+Repeat test 1 from step 4. Nothing is logged at all. Put complete() back.`,
+        learn: 'Why AsyncSubject needs complete()',
+      },
+      {
+        title: 'Hide the Subjects',
+        task: `Build:
+Keep the four Subjects private. Add four public fields that expose them with asObservable(), for example notifications$ = this.notifications.asObservable().
+Change listen() to subscribe to the $ fields.
+
+Test:
+1. Repeat one test from each of steps 1 to 4. The logs are the same.
+2. In listen(), try events.notifications$.next('x'). TypeScript reports an error.`,
+        learn: 'Keep next() inside the service',
       },
     ],
     stretch: [
-      'Make a private BehaviorSubject, expose it with asObservable(), and confirm that next() cannot be called on the exposed one.',
-      'Replace complete() with error() and compare what subscriber C receives for each Subject type.',
+      'Click Subscribe late twice, then Notify. LATE logs twice. Store each subscription and unsubscribe the old ones first.',
+      'Show the user in the template with the async pipe instead of a manual subscription.',
+      'Replace the BehaviorSubject with a signal and compare how a late reader gets the value.',
     ],
-    starter: `function test(subject: Subject<number>) {
-  const subscriber = (name: string) => ({
-    next: (value: number) => console.log(name, value),
-    complete: () => console.log(name, 'done'),
-  });
+    starter: `@Injectable({ providedIn: 'root' })
+export class EventsService {
+  // TODO: four private Subjects (notifications, user, activity, config)
 
-  subject.subscribe(subscriber('A'));   // A: subscribes first
+  notify(message: string) {}
+  login(name: string) {}
+  logActivity(text: string) {}
+  loadConfig() {}
+}
 
-  subject.next(1);
-  subject.next(2);
-  subject.next(3);
+@Component({
+  selector: 'app-subjects',
+  template: \`
+    <button (click)="notify()">Notify</button>
+    <button (click)="login()">Login</button>
+    <button (click)="logActivity()">Log activity</button>
+    <button (click)="loadConfig()">Load config</button>
+    <button (click)="listen('LATE')">Subscribe late</button>
+  \`,
+})
+export class SubjectsComponent {
+  private readonly events = inject(EventsService);
+  private n = 0; // counter for notifications: n1, n2, n3...
+  private a = 0; // counter for activity: a1, a2, a3...
 
-  subject.subscribe(subscriber('B'));   // B: subscribes late
+  constructor() {
+    this.listen('EARLY');
+  }
 
-  subject.next(4);
-  subject.complete();
+  // TODO: subscribe to the four streams and log: console.log(label, 'notifications', value)
+  listen(label: string) {}
 
-  subject.subscribe(subscriber('C'));   // C: subscribes after completion
+  notify() { this.events.notify('n' + ++this.n); }
+  login() { this.events.login('Ash'); }
+  logActivity() { this.events.logActivity('a' + ++this.a); }
+  loadConfig() { this.events.loadConfig(); }
 }`,
     covers: ['rxjs-3'],
   },
@@ -329,5 +402,64 @@ ngOnInit() {
   // fix 3: let the template do it
   // readonly pokemon$ = this.http.get<Pokemon>(...);  <div>{{ pokemon$ | async }}</div>`,
     covers: ['rxjs-7', 'performance-12', 'angular-17', 'rxjs-18', 'rxjs-12', 'rxjs-20'],
+  },
+  {
+    id: 'rxjs-autocomplete',
+    category: 'rxjs',
+    title: 'Autocomplete that never shows stale results',
+    summary:
+      'debounceTime, distinctUntilChanged, switchMap, catchError and keyboard access in one search box.',
+    durationMinutes: 45,
+    prompt:
+      'Build a Pokémon autocomplete: as the user types, show up to 8 matching names from /pokemon?limit=1000 (filter by prefix on the loaded list, or hit /pokemon/{name} per query to make cancellation visible), let the user pick one with mouse or keyboard, and never show results from an older query. The full implementation is in rxjs-23.',
+    endpoints: [
+      { path: '/pokemon?limit=1000', note: 'Names to search as the user types' },
+      { path: '/pokemon/{name}', note: 'Load the selected suggestion' },
+    ],
+    steps: [
+      {
+        title: 'Start from a stream of input',
+        task: `Bind a FormControl (or fromEvent(input, 'input')) and subscribe with no operators. Type "pikachu" quickly and count the emissions and requests in the Network tab. Then add debounceTime(250) so only a pause triggers work.`,
+        learn: 'Debouncing a search input with RxJS',
+      },
+      {
+        title: 'Skip duplicate and tiny queries',
+        task: `Add map(q => q.trim()), distinctUntilChanged() and filter(q => q.length >= 2). Type "pika", delete "a" and retype "a" quickly; confirm the trimmed duplicate does not trigger a request and that clearing the input clears the suggestion list instead of calling the API.`,
+        learn: 'debounceTime and distinctUntilChanged together',
+      },
+      {
+        title: 'Cancel stale requests with switchMap',
+        task: `Move the search into switchMap(query => this.api.search(query).pipe(...)). Slow the response down (a deliberate delay(600) in the service) and type two different prefixes quickly. Expected: the first request is cancelled and only the newest query's results appear. Explain why concatMap and exhaustMap are worse for search.`,
+        learn: 'switchMap for cancellation',
+      },
+      {
+        title: 'Keep the stream alive through errors',
+        task: `Put catchError(() => of([])) INSIDE switchMap, add a loading flag with tap / finalize (or startWith), and show loading, error and empty states in the template. Search for a query that fails, then type a valid one: autocomplete must still work. Show that a catchError on the outer pipe would kill the stream permanently.`,
+        learn: 'Error handling inside switchMap',
+      },
+      {
+        title: 'Make it usable with a keyboard',
+        task: `Convert the stream with toSignal() (or use the async pipe) and clean up manual subscriptions with takeUntilDestroyed(). Add role="combobox", aria-expanded, aria-activedescendant and ArrowDown / ArrowUp / Enter / Escape handlers, and use (mousedown) on an option so clicking it fires before blur hides the list.`,
+        learn: 'Complete autocomplete implementation',
+      },
+    ],
+    stretch: [
+      'Replace the manual loading flag with rxResource() and compare the error handling.',
+      'Add a minimum keystroke count and a "No matches" state.',
+      'Add a result cache with shareReplay({ bufferSize: 1, refCount: true }) for repeated queries.',
+    ],
+    starter: `readonly query = new FormControl('', { nonNullable: true });
+
+private readonly results$ = this.query.valueChanges.pipe(
+  debounceTime(250),
+  map((q) => q.trim()),
+  distinctUntilChanged(),
+  // TODO: filter short queries, switchMap to the API, catchError inside it
+);
+
+readonly results = toSignal(this.results$, { initialValue: [] as string[] });
+
+// TODO: loading / error state and keyboard selection in the template`,
+    covers: ['rxjs-23', 'rxjs-9', 'rxjs-11', 'rxjs-5', 'rxjs-10'],
   },
 ];

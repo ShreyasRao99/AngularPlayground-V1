@@ -4,75 +4,108 @@ export const SIGNALS_POCS: Poc[] = [
   {
     id: 'signals-dex-store',
     category: 'signals',
-    title: 'A signalStore for the filtered dex',
-    summary: 'Build the same store twice, see which one reads cleaner.',
-    durationMinutes: 60,
+    title: 'A signalStore using every store method and feature',
+    summary:
+      'Build the filtered dex store with the full NgRx signalStore toolkit, then compare it with the RxJS version.',
+    durationMinutes: 90,
     prompt:
-      'Re-implement the dex filter store with NgRx signalStore and contrast it with the RxJS service you wrote before.',
+      'Re-implement the dex filter store with NgRx signalStore and make it exercise every feature and method the store API offers: signalStore with { providedIn }, withState, patchState, getState, watchState, withComputed, deepComputed, withMethods, signalMethod, rxMethod, withProps, withLinkedState, withHooks (onInit/onDestroy), signalStoreFeature / withFeature, withEntities and its entity updaters, and unprotected in a test. Use the full answer in signals-17 as your reference.',
     endpoints: [
       { path: '/pokemon?limit=', note: 'Queried whenever the filter changes' },
       { path: '/type/{type}', note: 'Filter chips' },
     ],
     steps: [
       {
-        title: 'The shape',
-        task: 'Define state for the filter, results, and request status (or loading/error fields). Write the initial state and show one patchState() call that updates two related fields atomically.',
-        learn: 'signalStore state and patchState',
+        title: 'State and the write primitives',
+        task: `Define the initial state with withState (filter, limit, offset, loading, error). Show patchState with both a partial object and a PartialStateUpdater that changes two related fields atomically (for example offset and loading). Read a plain snapshot with getState() inside a non-reactive helper, and register watchState() in onInit to log each state change with its returned destroy() handle. Mark any private field with a leading underscore and confirm it is not exposed as a state signal.`,
+        learn: 'signalStore, withState, patchState, getState and watchState',
       },
       {
-        title: 'Derived state',
-        task: 'Expose visible count and page numbers as computed signals. Do not claim this replaces shareReplay: computed memoizes derived synchronous values, while shareReplay shares an Observable execution. Separate the expensive sort into a computed that depends only on the inputs it needs, then verify which changes cause it to recalculate.',
-        learn: 'withComputed',
+        title: 'Derived state, shallow and deep',
+        task: `Expose visibleCount, total and pageNumbers with withComputed. Add a deepComputed for a nested derived object such as { summary, hasNext }. Do not claim computed replaces shareReplay: computed memoizes synchronous derived values, while shareReplay shares an Observable execution. Change only the offset and verify which computeds recalculate.`,
+        learn: 'withComputed and deepComputed',
       },
       {
-        title: 'Methods, not events',
-        task: 'Write methods setType, setPage and resetFilters instead of Subjects. The caller does not need to know about streams, only the action. The API is synchronous in its surface and readable.',
-        learn: 'withMethods',
+        title: 'Every way to add a method',
+        task: `In withMethods, write setType, setPage and resetFilters as plain methods instead of Subjects, add a signalMethod for a one-way callback such as logging an analytics event, and implement load as an rxMethod<{ type; limit; offset }> with switchMap and catchError inside. Type rapidly: only the latest HTTP request should survive, and a 404 must not kill future loads.`,
+        learn: 'withMethods, signalMethod and rxMethod',
       },
       {
-        title: 'Side effects with hooks',
-        task: 'Use withHooks to set up store initialization and an effect for persistence where appropriate. For HTTP loading, use a clear RxJS-based method (for example rxMethod with switchMap) or a resource integration; do not leave an empty effect as the request implementation. Guard browser-only localStorage access if the app uses SSR.',
-        learn: 'withHooks and effect',
+        title: 'Props, linked state and lifecycle hooks',
+        task: `Use withProps to hold injected collaborators or constants that are not state. Use withLinkedState with linkedSignal() for a selectedPokemon that resets to the first result whenever the result list changes. In withHooks, call load() from onInit, register a watchState cleanup, and note that rxMethod subscriptions are cleaned up automatically on destroy. Guard browser-only localStorage if the app uses SSR.`,
+        learn: 'withProps, withLinkedState and withHooks',
+      },
+      {
+        title: 'Normalised entities',
+        task: `Compose withEntities<Pokemon>() instead of storing a raw results array. Replace the manual list update with setAllEntities(items) inside patchState, and add addEntity, updateEntity, upsertEntity and removeEntity methods (with entityConfig if you use multiple collections). Explain why updating one Pokémon by id does not require rebuilding the whole filter state.`,
+        learn: 'withEntities and entity updaters',
+      },
+      {
+        title: 'Reusable features and test access',
+        task: `Extract a small feature (for example reset tracking or request status) with signalStoreFeature and compose it into DexStore with withFeature. Then write a unit test that uses unprotected(DexStore) to set() a state signal directly before asserting a computed value, and explain why production code should still go through patchState.`,
+        learn: 'signalStoreFeature, withFeature and unprotected',
       },
     ],
     stretch: [
       'Compare with the RxJS BehaviorSubject store for the same operations.',
-      'Add an entity adapter so the list can be updated by id without re-creating the array.',
-      'Turn the HTTP call into a resource() so you do not need a loading flag by hand.',
+      'Turn the HTTP call into a resource() / rxResource() so you do not need a loading flag by hand.',
+      'Add a withCallStatus-style custom feature and reuse it across two different stores.',
     ],
-    starter: `import { computed, inject } from '@angular/core';
-import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
+    starter: `import { computed, inject, linkedSignal } from '@angular/core';
+import {
+  deepComputed, getState, patchState, signalMethod, signalStore, signalStoreFeature,
+  watchState, withComputed, withFeature, withHooks, withLinkedState,
+  withMethods, withProps, withState,
+} from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import {
+  addEntity, removeEntity, setAllEntities, updateEntity, upsertEntity, withEntities,
+} from '@ngrx/signals/entities';
 import { EMPTY, catchError, pipe, switchMap, tap } from 'rxjs';
 
 interface DexState {
   type: string;
   limit: number;
   offset: number;
-  results: PokemonList | null;
   loading: boolean;
   error: string | null;
 }
 
+// A reusable custom feature for withFeature()
+const withResetCounter = () =>
+  signalStoreFeature(
+    withState({ resets: 0 }),
+    withMethods((store) => ({
+      recordReset() {
+        patchState(store, ({ resets }) => ({ resets: resets + 1 }));
+      },
+    })),
+  );
+
 export const DexStore = signalStore(
   { providedIn: 'root' },
   withState<DexState>({
-    type: 'all', limit: 20, offset: 0,
-    results: null, loading: false, error: null,
+    type: 'all', limit: 20, offset: 0, loading: false, error: null,
   }),
-  withComputed((state) => ({
-    total: computed(() => state.results()?.count ?? 0),
-    pokemon: computed(() => state.results()?.results ?? []),
+  withEntities<Pokemon>(),
+  withFeature(withResetCounter()),
+  withProps(() => ({ api: inject(PokemonApi) })),
+  withLinkedState((store) => ({
+    selectedId: linkedSignal(() => store.entityIds()[0] ?? null),
   })),
-  withMethods((state, api = inject(PokemonApi)) => {
+  withComputed((store) => ({
+    total: computed(() => store.entityIds().length),
+    summary: deepComputed(() => ({ loading: store.loading(), count: store.entityIds().length })),
+  })),
+  withMethods((store) => {
     const load = rxMethod<{ type: string; limit: number; offset: number }>(
       pipe(
-        tap(() => patchState(state, { loading: true, error: null })),
+        tap(() => patchState(store, { loading: true, error: null })),
         switchMap((filter) =>
-          api.getPokemonList(filter).pipe(
-            tap((results) => patchState(state, { results, loading: false })),
+          store.api.getPokemonList(filter).pipe(
+            tap((list) => patchState(store, setAllEntities(list.results), { loading: false })),
             catchError((error: unknown) => {
-              patchState(state, {
+              patchState(store, {
                 loading: false,
                 error: error instanceof Error ? error.message : 'Request failed',
               });
@@ -86,17 +119,31 @@ export const DexStore = signalStore(
     return {
       load,
       setType(type: string) {
-        patchState(state, { type, offset: 0 });
-        load({ type, limit: state.limit(), offset: 0 });
+        patchState(store, ({ offset }) => ({ type, offset: 0, loading: true }));
+        load({ type, limit: store.limit(), offset: 0 });
       },
       setPage(offset: number) {
-        patchState(state, { offset });
-        load({ type: state.type(), limit: state.limit(), offset });
+        patchState(store, { offset });
+        load({ type: store.type(), limit: store.limit(), offset });
       },
+      logSnapshot: signalMethod<void>(() => console.log(getState(store))),
+      add(pokemon: Pokemon) { patchState(store, addEntity(pokemon)); },
+      rename(id: number, name: string) {
+        patchState(store, updateEntity({ id, changes: { name } }));
+      },
+      upsert(pokemon: Pokemon) { patchState(store, upsertEntity(pokemon)); },
+      remove(id: number) { patchState(store, removeEntity(id)); },
     };
   }),
+  withHooks({
+    onInit(store) {
+      const watcher = watchState(store, (state) => console.log('type', state.type));
+      store.load({ type: 'all', limit: store.limit(), offset: 0 });
+      // call watcher.destroy() when appropriate
+    },
+  }),
 );`,
-    covers: ['signals-1', 'signals-3', 'signals-2'],
+    covers: ['signals-17', 'signals-1', 'signals-3', 'signals-2', 'signals-8', 'signals-14'],
   },
   {
     id: 'signals-effects',
